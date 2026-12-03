@@ -7,6 +7,7 @@ import {
 import { ROUTINES, activeHabits, getDay, getMonth, getState, getWeek, isOn } from './store.js';
 import { SLEEP_BANDS, XP, dayMax, dayScore, habitActiveOn, levelOf, sessionsOfWeek, sleepBand, streaks, totalXp, weekMax, weekScore } from './xp.js';
 import { allTrends, hero, stepsChart, summaryTiles } from './stats.js';
+import { bilanLink } from './bilan.js';
 import { checkRow, esc, fr, frDec, icon, logo, nav, segmented, segs } from './ui.js';
 import { accountFirstName, cloud, pushPermission } from './cloud.js';
 import { HEALTH_SHORTCUT_URL } from './config.js';
@@ -174,6 +175,12 @@ export function handoffView() {
   </main>`;
 }
 
+export const MACROS = [
+  { id: 'protein', label: 'Protéines' },
+  { id: 'carbs', label: 'Glucides' },
+  { id: 'fat', label: 'Lipides' }
+];
+
 const ZONES = ['Épaule', 'Coude', 'Poignet', 'Dos', 'Hanche', 'Genou', 'Cheville'];
 
 // Les 4 tranches de sommeil, en boutons.
@@ -258,7 +265,10 @@ function targetFields(t) {
     fields.push(`<div><label class="lab" for="t-kmin">Calories min.</label><input id="t-kmin" class="input" inputmode="numeric" data-input="t-kcalMin" value="${t.kcalMin}"></div>`);
     fields.push(`<div><label class="lab" for="t-kmax">Calories max.</label><input id="t-kmax" class="input" inputmode="numeric" data-input="t-kcalMax" value="${t.kcalMax}"></div>`);
   }
+  const macros = isOn('macros') ? `<span class="lab">Macros par jour (g) <span class="muted">· vide = pas de cible</span></span>
+    <div class="grid3">${MACROS.map((m) => `<div><label class="lab" for="t-${m.id}">${m.label}</label><input id="t-${m.id}" class="input" inputmode="numeric" data-input="t-${m.id}" value="${t[m.id] ?? ''}" placeholder="—"></div>`).join('')}</div>` : '';
   return `${fields.length ? `<div class="grid2">${fields.join('')}</div>` : ''}
+    ${macros}
     ${isOn('session') ? `<span class="lab">Séances par semaine</span>
     ${segmented('Séances par semaine', [1, 2, 3, 4, 5, 6, 7], t.sessions, 't-sessions')}` : ''}`;
 }
@@ -322,6 +332,7 @@ export function dayView(key, ui = {}) {
 
       ${hero(key)}
       <div class="quick-row">${quick}</div>
+      ${bilanLink(key)}
 
       <div class="sec-h"><h2>Ma journée</h2></div>
       <div class="list noxp">
@@ -429,6 +440,24 @@ export function saisieView(key) {
         </div>
         <p class="hint ${sc.checks.kcal ? 'ok' : d.kcal != null ? 'warn' : ''}">Fourchette ${fr(t.kcalMin)} – ${fr(t.kcalMax)} kcal</p>
       </section>` : ''}
+
+      ${isOn('macros') ? `<section class="sec">
+        <div class="sec-h"><h2>Macros${fromHealth({ macros: d.src && (d.src.protein || d.src.carbs || d.src.fat) }, 'macros')}</h2><span class="tag">Sans XP</span></div>
+        <div class="grid3">${MACROS.map((m) => `<div>
+          <label class="lab" for="m-${m.id}">${m.label}${t[m.id] ? `<span class="muted"> · ${fr(t[m.id])}</span>` : ''}</label>
+          <div class="bigfield sm"><input id="m-${m.id}" class="input" inputmode="decimal" data-input="${m.id}" value="${d[m.id] != null ? frDec(d[m.id]) : ''}" placeholder="—" aria-label="${m.label} en grammes"><span class="unit">g</span></div>
+        </div>`).join('')}</div>
+        <p class="hint">${d.src && (d.src.protein || d.src.carbs || d.src.fat) ? 'Rempli par l’app Santé (ton appli de nutrition).' : 'Recopie les totaux de ton appli de nutrition.'}${t.protein || t.carbs || t.fat ? '' : ' Fixe tes cibles dans Profil → Mes objectifs.'}</p>
+      </section>` : ''}
+
+      <section class="sec">
+        <div class="sec-h"><h2>Énergie active${fromHealth(d.src, 'activeKcal')}</h2></div>
+        <div class="bigfield">
+          <input id="activeKcal" class="input big" inputmode="numeric" data-input="activeKcal" value="${d.activeKcal ?? ''}" placeholder="—" aria-label="Énergie active en kcal">
+          <span class="unit">kcal</span>
+        </div>
+        <p class="hint">Calories brûlées en bougeant (anneau rouge de la montre).</p>
+      </section>
 
       ${isOn('water') ? `<section class="sec">
         <div class="sec-h"><h2>Eau${fromHealth(d.src, 'water')}</h2><span class="tag${sc.checks.water ? ' ok' : ''}">${sc.checks.water ? `+${XP.water}` : '0'} XP</span></div>
@@ -770,6 +799,8 @@ export function targetsView() {
         <input id="p-name" class="input" data-input="p-name" value="${esc(p.name || '')}">
         <label class="lab" for="p-coach">Prénom du coach</label>
         <input id="p-coach" class="input" data-input="coach-name" value="${esc(s.coachName || 'Pierre')}">
+        <label class="lab" for="p-start">Début du suivi <span class="muted">· semaine 1 du bilan</span></label>
+        <input id="p-start" class="input" type="date" data-input="program-start" value="${esc(s.programStart || s.createdAt || '')}" max="${ymd(today())}">
       </section>
 
       <section class="sec card form">

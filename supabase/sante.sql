@@ -77,6 +77,12 @@ create table if not exists public.health_days (
   primary key (user_id, day)
 );
 
+-- Ajout du bilan du jour : macros et énergie active (relancer ce fichier suffit, rien n'est effacé).
+alter table public.health_days add column if not exists protein numeric(6, 1) check (protein between 0 and 1000);         -- g
+alter table public.health_days add column if not exists carbs numeric(6, 1) check (carbs between 0 and 2000);             -- g
+alter table public.health_days add column if not exists fat numeric(6, 1) check (fat between 0 and 1000);                 -- g
+alter table public.health_days add column if not exists active_kcal integer check (active_kcal between 0 and 10000);      -- énergie active
+
 create index if not exists health_days_user_updated on public.health_days (user_id, updated_at);
 
 alter table public.health_days enable row level security;
@@ -99,7 +105,7 @@ declare
   n integer := 0;
 begin
   for r in select value from jsonb_array_elements(p_days) loop
-    insert into public.health_days as h (user_id, day, steps, kcal, water, sleep_h, weight)
+    insert into public.health_days as h (user_id, day, steps, kcal, water, sleep_h, weight, protein, carbs, fat, active_kcal)
     values (
       p_user,
       (r ->> 'day')::date,
@@ -107,7 +113,11 @@ begin
       (r ->> 'kcal')::integer,
       (r ->> 'water')::numeric,
       (r ->> 'sleep_h')::numeric,
-      (r ->> 'weight')::numeric
+      (r ->> 'weight')::numeric,
+      (r ->> 'protein')::numeric,
+      (r ->> 'carbs')::numeric,
+      (r ->> 'fat')::numeric,
+      (r ->> 'active_kcal')::integer
     )
     on conflict (user_id, day) do update set
       steps = coalesce(excluded.steps, h.steps),
@@ -115,6 +125,10 @@ begin
       water = coalesce(excluded.water, h.water),
       sleep_h = coalesce(excluded.sleep_h, h.sleep_h),
       weight = coalesce(excluded.weight, h.weight),
+      protein = coalesce(excluded.protein, h.protein),
+      carbs = coalesce(excluded.carbs, h.carbs),
+      fat = coalesce(excluded.fat, h.fat),
+      active_kcal = coalesce(excluded.active_kcal, h.active_kcal),
       updated_at = now();
     n := n + 1;
   end loop;
@@ -137,6 +151,9 @@ grant execute on function public.health_ingest(uuid, jsonb) to service_role;
 
 notify pgrst, 'reload schema';
 
--- Vérification : les deux colonnes doivent être remplies.
+-- Vérification : les trois colonnes doivent être remplies.
 select to_regclass('public.health_days') as table_sante,
-       to_regprocedure('public.health_ingest(uuid, jsonb)') as fonction_sante;
+       to_regprocedure('public.health_ingest(uuid, jsonb)') as fonction_sante,
+       (select count(*) from information_schema.columns
+         where table_schema = 'public' and table_name = 'health_days'
+           and column_name in ('protein', 'carbs', 'fat', 'active_kcal')) as colonnes_bilan; -- 4 attendu

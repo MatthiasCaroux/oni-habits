@@ -87,6 +87,16 @@ Le raccourci « ONI Santé » envoie les pas, le sommeil, le poids, les calories
 
 Aucun secret à ajouter.
 
+### Mise à jour « Bilan du jour » (macros et énergie active)
+
+Pour un projet déjà installé, trois gestes :
+
+1. **SQL Editor** → **New query** : recolle tout `supabase/sante.sql` → **Run**. Rien n'est effacé ; la dernière colonne du tableau, `colonnes_bilan`, doit afficher **4**.
+2. **Edge Functions** → `sante` → **Code** : remplace tout par le nouveau `supabase/functions/sante/index.ts` → **Deploy**. Le raccourci reçoit alors `"version":"macros-1"`.
+3. **Edge Functions** → `rappel` → **Code** : remplace tout par le nouveau `supabase/functions/rappel/index.ts` → **Deploy** (la notification du soir ouvre maintenant le bilan).
+
+Puis ajoute au raccourci les blocs **3 bis** et **4 bis** de `RACCOURCI.md`. Tant que ce n'est pas fait, l'app marche comme avant : les macros se saisissent à la main.
+
 ## 6. C'est fini
 
 Envoie-moi le **Project URL** et la clé **anon public** : je les mets dans `app/js/config.js`, je teste et je mets en ligne.

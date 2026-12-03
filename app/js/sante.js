@@ -11,7 +11,14 @@ import { emptyDay, emptyWeek, getState, update } from './store.js';
 
 const WINDOW_DAYS = 21; // jours relus à chaque synchro
 // Colonne de health_days -> champ de la journée.
-const DAY_FIELDS = { steps: 'steps', kcal: 'kcal', water: 'water', sleep_h: 'sleep' };
+const DAY_FIELDS = {
+  steps: 'steps', kcal: 'kcal', water: 'water', sleep_h: 'sleep',
+  protein: 'protein', carbs: 'carbs', fat: 'fat', active_kcal: 'activeKcal'
+};
+const BASE_COLS = 'day, steps, kcal, water, sleep_h, weight, updated_at';
+const BILAN_COLS = 'protein, carbs, fat, active_kcal';
+const ZERO_IS_EMPTY = ['water', 'kcal', 'protein', 'carbs', 'fat']; // un 0 de Santé = rien saisi
+const DECIMALS = { water: 2, sleep: 2, protein: 1, carbs: 1, fat: 1 };
 
 export const health = {
   status: 'unknown', // unknown | off | on | unavailable
@@ -41,8 +48,9 @@ export function applyHealthRows(s, rows) {
       if (row[col] == null) continue;
       const v = Number(row[col]);
       // Un 0 venu de Santé (eau, calories) veut dire « rien saisi » : on garde la saisie à la main.
-      if (v === 0 && (field === 'water' || field === 'kcal')) continue;
-      d[field] = field === 'water' || field === 'sleep' ? Math.round(v * 100) / 100 : Math.round(v);
+      if (v === 0 && ZERO_IS_EMPTY.includes(field)) continue;
+      const p = 10 ** (DECIMALS[field] || 0);
+      d[field] = Math.round(v * p) / p;
       src[field] = 'sante';
       touched = true;
     }
@@ -70,11 +78,10 @@ export async function pullHealth() {
   if (!cloud.user) return;
   const c = await getClient();
   const since = ymd(addDays(today(), -WINDOW_DAYS));
-  const [rowsRes, statusRes] = await Promise.all([
-    c.from('health_days').select('day, steps, kcal, water, sleep_h, weight, updated_at')
-      .eq('user_id', cloud.user.id).gte('day', since).order('day'),
-    c.rpc('health_key_status')
-  ]);
+  const rowsOf = (cols) => c.from('health_days').select(cols).eq('user_id', cloud.user.id).gte('day', since).order('day');
+  let [rowsRes, statusRes] = await Promise.all([rowsOf(`${BASE_COLS}, ${BILAN_COLS}`), c.rpc('health_key_status')]);
+  // Colonnes du bilan pas encore ajoutées dans Supabase (sante.sql pas relancé) : on lit l'essentiel.
+  if (rowsRes.error) rowsRes = await rowsOf(BASE_COLS);
   if (rowsRes.error || statusRes.error) {
     health.status = 'unavailable'; // tables pas encore installées dans Supabase
     refresh();

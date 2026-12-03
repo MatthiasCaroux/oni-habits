@@ -6,6 +6,7 @@ import {
   patchDay, patchDayByHand, patchMonth, patchWeek, patchWeekByHand, resetAll, subscribe, update
 } from './store.js';
 import { connectHealth, disconnectHealth, syncHealth } from './sante.js';
+import { bilanView, prepareStory, shareStory } from './bilan.js';
 import { sessionsOfWeek, plannedSessions } from './xp.js';
 import { num, toast } from './ui.js';
 import {
@@ -27,7 +28,7 @@ function route() {
   const arg = parts[1] || null;
   const todayKey = ymd(today());
   switch (name) {
-    case 'saisie': case 'tendances': case 'forme': return { name, day: validDay(arg) || todayKey };
+    case 'saisie': case 'tendances': case 'forme': case 'bilan': return { name, day: validDay(arg) || todayKey };
     case 'semaine': return { name, week: arg && /^\d{4}-\d{2}-\d{2}$/.test(arg) ? weekKey(parseYmd(arg)) : weekKey(today()) };
     case 'mois': return { name, month: arg && /^\d{4}-\d{2}$/.test(arg) ? arg : monthKey(today()) };
     case 'communaute': case 'profil': case 'habitudes': case 'objectifs': case 'compte': return { name };
@@ -68,6 +69,7 @@ function render() {
       case 'saisie': html = saisieView(r.day); break;
       case 'tendances': html = tendancesView(r.day); break;
       case 'forme': html = formeView(r.day); break;
+      case 'bilan': html = bilanView(r.day); break;
       case 'semaine': html = weekView(r.week); break;
       case 'mois': html = monthView(r.month); break;
       case 'communaute': html = socialView(); break;
@@ -84,6 +86,8 @@ function render() {
   root.dataset.route = s.profile ? r.name : 'onboarding';
   window.scrollTo(0, root._lastRoute === location.hash ? scrollY : 0);
   root._lastRoute = location.hash;
+  // Image de la story préparée d'avance : sur iPhone, le partage doit partir dès le toucher.
+  if (r.name === 'bilan' && s.profile) prepareStory(r.day).catch(() => {});
   if (focused) {
     const el = root.querySelector(`[data-input="${focused}"]`);
     if (el && el.dataset.live) { el.focus(); const v = el.value; el.setSelectionRange && el.setSelectionRange(v.length, v.length); }
@@ -137,7 +141,7 @@ subscribe(scheduleRender);
 // elles arrivent par la droite et repartent par la gauche. Même page à une autre date :
 // glissement vers le passé ou le futur.
 const TABS = ['jour', 'semaine', 'mois', 'communaute', 'profil'];
-const DETAIL = { saisie: 'jour', forme: 'jour', tendances: 'jour', habitudes: 'profil', objectifs: 'profil', compte: 'profil' };
+const DETAIL = { saisie: 'jour', forme: 'jour', tendances: 'jour', bilan: 'jour', habitudes: 'profil', objectifs: 'profil', compte: 'profil' };
 let shownRoute = route();
 let currentSlide = null;
 
@@ -219,6 +223,26 @@ const actions = {
   'day-next'() {
     const next = ymd(addDays(parseYmd(currentDay()), 1));
     go(next >= ymd(today()) ? '#/jour' : `#/jour/${next}`);
+  },
+  'bilan-prev'() {
+    const k = currentDay();
+    if (daysBetween(parseYmd(k), today()) >= 30) return;
+    go(`#/bilan/${ymd(addDays(parseYmd(k), -1))}`);
+  },
+  'bilan-next'() {
+    const next = ymd(addDays(parseYmd(currentDay()), 1));
+    if (next > ymd(today())) return;
+    go(`#/bilan/${next}`);
+  },
+  async 'bilan-share'() {
+    try {
+      const res = await shareStory(currentDay());
+      if (res === 'downloaded') toast('Image enregistrée');
+      if (res === 'retry') toast('Image prête, touche encore Partager');
+    } catch (e) {
+      console.warn('Partage', e);
+      toast('Partage impossible, réessaie');
+    }
   },
   'toggle-mobility'() { const k = currentDay(); patchDay(k, { mobility: !getDay(k).mobility }); },
   session(arg) { const k = currentDay(); patchDay(k, { session: getDay(k).session === arg ? null : arg }); },
@@ -368,11 +392,28 @@ function setTarget(field, raw) {
   });
 }
 
+// Macros en grammes (une décimale). Champ vidé = plus de valeur.
+function setMacro(field, raw) {
+  const n = num(raw);
+  patchDayByHand(currentDay(), { [field]: n == null ? null : Math.max(0, Math.round(n * 10) / 10) });
+}
+function setMacroTarget(field, raw) {
+  const n = num(raw);
+  update((s) => { s.targets[field] = n == null || n <= 0 ? null : Math.round(n); });
+}
+
 const inputs = {
   'draft-name'(v) { ui.draftName = v; },
   'habit-name'(v) { ui.habitName = v; },
   steps(v) { const n = num(v); patchDayByHand(currentDay(), { steps: n == null ? null : Math.max(0, Math.round(n)) }); },
   kcal(v) { const n = num(v); patchDayByHand(currentDay(), { kcal: n == null ? null : Math.max(0, Math.round(n)) }); },
+  activeKcal(v) { const n = num(v); patchDayByHand(currentDay(), { activeKcal: n == null ? null : Math.max(0, Math.round(n)) }); },
+  protein(v) { setMacro('protein', v); },
+  carbs(v) { setMacro('carbs', v); },
+  fat(v) { setMacro('fat', v); },
+  't-protein'(v) { setMacroTarget('protein', v); },
+  't-carbs'(v) { setMacroTarget('carbs', v); },
+  't-fat'(v) { setMacroTarget('fat', v); },
   weight(v) { const n = num(v); patchWeekByHand(route().week, { weight: n == null || n <= 0 ? null : Math.round(n * 10) / 10 }); },
   't-steps'(v) { setTarget('steps', v); },
   't-water'(v) { setTarget('water', v); },
@@ -380,6 +421,10 @@ const inputs = {
   't-kcalMax'(v) { setTarget('kcalMax', v); },
   'p-name'(v) { if (v.trim()) update((s) => { s.profile = { ...(s.profile || {}), name: v.trim() }; }); },
   'reminder-time'(v) { update((s) => { s.reminder = { ...s.reminder, time: v }; s.tz = timeZone(); }); },
+  'program-start'(v) {
+    if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
+    update((s) => { s.programStart = v || null; });
+  },
   'coach-name'(v) { update((s) => { s.coachName = v.trim() || 'Pierre'; }); }
 };
 

@@ -218,7 +218,8 @@ Deno.serve(async (req) => {
     await sb.from('reminder_sent').upsert({ user_id: row.user_id, day: now.day });
     const left = remaining(st, now.day);
     if (!left.length) continue;
-    sent += await notifyUser(byUser[row.user_id], { title: 'ONI Habits', body: message(left), url: '/#/jour' });
+    // Le toucher ouvre le bilan du jour : on y voit tout de suite ce qui manque.
+    sent += await notifyUser(byUser[row.user_id], { title: 'ONI Habits', body: message(left), url: '/#/bilan' });
   }
   return json({ users: ids.length, sent });
 });

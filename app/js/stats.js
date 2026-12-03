@@ -50,7 +50,7 @@ export function hero(key) {
     val: d.steps == null ? '—' : fr(d.steps), of: `/ ${fr(t.steps)}` });
   if (isOn('kcal')) items.push({ label: 'Calories', pct: d.kcal / t.kcalMin, warn: d.kcal > t.kcalMax,
     ok: d.kcal != null && d.kcal >= t.kcalMin && d.kcal <= t.kcalMax,
-    val: d.kcal == null ? '—' : fr(d.kcal), of: `/ ${fr(t.kcalMin)}–${fr(t.kcalMax)}` });
+    val: d.kcal == null ? '—' : fr(d.kcal), of: t.kcalMin === t.kcalMax ? `/ ${fr(t.kcalMax)}` : `/ ${fr(t.kcalMin)}–${fr(t.kcalMax)}` });
   if (isOn('water')) items.push({ label: 'Eau', pct: d.water / t.water, ok: d.water >= t.water,
     val: frDec(d.water, 2), of: `/ ${frDec(t.water, 2)} L` });
   const sleepOn = isOn('sleep');

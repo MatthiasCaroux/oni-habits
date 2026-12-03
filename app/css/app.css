@@ -744,3 +744,65 @@ html[data-slide="back"]::view-transition-new(root) { animation-name: vt-in-left;
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* ---------- Saisie : petits champs (macros) ---------- */
+.bigfield.sm { padding: 0 10px; gap: 4px; }
+.bigfield.sm .input { border: 0; background: transparent; padding: 9px 0; font-family: var(--numeral); font-size: 24px; line-height: 1.1; border-radius: 0; }
+.bigfield.sm .unit { font-size: 11px; }
+.lab .tag.src { margin-left: 4px; padding: 1px 5px; font-size: 9px; }
+
+/* =====================================================================
+   Bilan du jour (« Daily Lock In »), le récap demandé par le coach
+   ===================================================================== */
+.bilanlink {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center;
+  padding: 10px 14px; background: var(--surface); border: 1px solid var(--track); border-radius: var(--r);
+  color: var(--fg); text-decoration: none;
+}
+.bilanlink .k { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); line-height: 1.3; }
+.bilanlink .k b { color: var(--fg); }
+.bilanlink .sc { font-family: var(--numeral); font-size: 32px; line-height: 1; }
+.bilanlink .sc small { font-family: var(--body); font-size: 11px; font-weight: 700; color: var(--muted); margin-left: 3px; }
+.bilanlink .go { display: inline-flex; color: var(--muted); }
+
+.lockin {
+  display: flex; flex-direction: column; gap: 0;
+  padding: 18px 18px 20px; background: var(--surface); border: 1px solid var(--track); border-radius: var(--r);
+}
+.lockin hr { width: 100%; height: 1px; margin: 14px 0; border: 0; background: var(--track); }
+.li-head { display: flex; justify-content: space-between; align-items: baseline; }
+.li-head .logo { font-size: 26px; }
+.li-date { font-size: 15px; font-weight: 600; }
+.li-title { margin: 12px 0 0; font-size: 22px; font-weight: 900; letter-spacing: .01em; }
+.li-sub, .li-k { font-size: 11px; font-weight: 600; letter-spacing: .08em; color: var(--muted); }
+.li-sub { margin-top: 4px; }
+.li-score { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 8px; }
+.li-score b { font-family: var(--numeral); font-size: 46px; line-height: 1; font-weight: 400; }
+.li-score span { font-size: 16px; font-weight: 600; }
+.li-score em { margin-left: auto; font-style: normal; font-size: 13px; font-weight: 700; letter-spacing: .04em; }
+.li-row { display: flex; flex-direction: column; gap: 5px; padding: 6px 0 4px; }
+.li-top { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+.li-top span { font-weight: 700; letter-spacing: .02em; }
+.li-top b { font-weight: 600; white-space: nowrap; }
+.li-bar { display: block; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.li-bar i { display: block; height: 100%; border-radius: 999px; background: var(--muted); transition: width .4s; }
+.li-bar.ok i { background: var(--ok); }
+.li-bar.warn i { background: var(--warn); }
+.li-row small { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.lockin .ok { color: var(--ok); }
+.lockin .warn { color: var(--warn); }
+.lockin .bad { color: var(--red-text); }
+.lockin .rest { color: var(--fg); }
+.li-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.li-foot > div { display: flex; flex-direction: column; gap: 4px; }
+.li-big { font-size: 20px; font-weight: 700; line-height: 1.15; }
+.li-foot small { font-size: 12px; font-weight: 600; color: var(--muted); padding-left: 2px; }
+.li-sync { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 14px; font-size: 11.5px; font-weight: 600; letter-spacing: .05em; color: var(--muted); }
+.li-sync svg { color: var(--ok); }
+.li-motto { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 16px; padding-top: 18px; border-top: 1px solid var(--red-text); text-align: center; }
+.li-motto b { font-size: 15px; font-weight: 800; letter-spacing: .02em; }
+.li-motto span { font-size: 11px; font-weight: 600; letter-spacing: .03em; color: var(--red-text); }
+.main > .btn svg { vertical-align: -3px; margin-right: 6px; }
+.bilanlink .sc.ok { color: var(--ok); }
+.bilanlink .sc.warn { color: var(--warn); }
+.bilanlink .sc.bad { color: var(--red-text); }

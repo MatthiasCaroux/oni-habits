@@ -4,7 +4,8 @@
 // calcule les chiffres de chaque jour et les range dans la table health_days (supabase/sante.sql).
 //
 // Appel : POST, en-tête « x-oni-key: oni_… » (la clé Santé du compte, créée depuis l'app),
-// corps JSON : { "steps": …, "kcal": …, "water": …, "sleep": …, "weight": … }.
+// corps JSON : { "steps": …, "kcal": …, "water": …, "sleep": …, "weight": …,
+//                "protein": …, "carbs": …, "fat": … }.
 // Chaque liste est soit un tableau d'objets { start, end, value, unit },
 // soit un texte avec une ligne par relevé : « début|fin|valeur|unité ».
 // Les dates sont au format ISO 8601 avec le décalage horaire (2026-11-24T07:12:00+01:00) :
@@ -17,17 +18,23 @@ import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 const MAX_BODY = 1024 * 1024; // octets (les pas bruts de 15 jours pèsent ~100 à 300 Ko)
 const MAX_ITEMS = 6000; // relevés par liste
-const VERSION = '15-jours-2'; // renvoyée au raccourci : prouve quelle version tourne
+const VERSION = 'macros-1'; // renvoyée au raccourci : prouve quelle version tourne
 // Jours passés acceptés. Le raccourci demande « les 15 derniers jours », une fenêtre glissante :
 // son jour le plus ancien n'est reçu qu'en partie. On garde 14 jours (aujourd'hui compris, marge
 // d'un jour pour l'écart UTC / heure locale) : ce jour partiel est écarté au lieu d'écraser le bon total.
 const DAYS_BACK = 13;
+// Énergie active : relevés bruts sur « les 3 derniers jours » (très nombreux, montre + iPhone).
+// Même logique de fenêtre glissante : on ne garde qu'aujourd'hui et hier, le jour le plus ancien est partiel.
+const ACTIVE_DAYS_BACK = 1;
 const MIN_GAP_MS = 5000; // un envoi toutes les 5 s au plus par compte
 
 // calcul:start
 // Tout ce qui suit jusqu'à « calcul:end » ne dépend ni de Deno ni de Supabase (testable à part).
 
-const LIMITS = { steps: [0, 100000], kcal: [0, 15000], water: [0, 15], sleep_h: [0, 16], weight: [20, 400] };
+const LIMITS = {
+  steps: [0, 100000], kcal: [0, 15000], water: [0, 15], sleep_h: [0, 16], weight: [20, 400],
+  protein: [0, 1000], carbs: [0, 2000], fat: [0, 1000], active_kcal: [0, 10000]
+};
 const ISO = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
 
 // « 8 123 », « 72,4 », « 1.5 », « 8 123 pas » -> nombre (le premier nombre trouvé).
@@ -128,6 +135,14 @@ function litresOf(value, unit) {
   if (value > 20) return value / 1000; // unité inconnue et grand nombre : des millilitres
   return value;
 }
+// Macros : en grammes (Santé peut aussi donner des mg ou des kg selon l'appli de nutrition).
+function gramsOf(value, unit) {
+  const u = plain(unit || '').replace(/\s/g, '');
+  if (/^mg$|milligram/.test(u)) return value / 1000;
+  if (/^kg$|kilogram/.test(u)) return value * 1000;
+  if (/oz|once|ounce/.test(u)) return value * 28.3495;
+  return value;
+}
 function kgOf(value, unit) {
   const u = plain(unit || '');
   if (/lb|livre|pound/.test(u)) return value * 0.453592;
@@ -226,11 +241,12 @@ function mergeSpans(spans) {
   return out;
 }
 
-function dedupSteps(body) {
-  const starts = lines(body.steps_debut);
-  const ends = lines(body.steps_fin);
-  const vals = lines(body.steps_valeur);
-  const srcs = lines(body.steps_source);
+// `prefix` : « steps » (pas) ou « active » (énergie active, en kcal).
+function dedupBySource(body, prefix, convert = (v) => v) {
+  const starts = lines(body[`${prefix}_debut`]);
+  const ends = lines(body[`${prefix}_fin`]);
+  const vals = lines(body[`${prefix}_valeur`]);
+  const srcs = lines(body[`${prefix}_source`]);
   const n = Math.min(starts.length, vals.length, MAX_ITEMS);
   const rows = [];
   const bad = [];
@@ -241,8 +257,9 @@ function dedupSteps(body) {
     if (!starts[i] && !vals[i]) continue; // ligne vide
     const s = readDate(starts[i]);
     const e = readDate(ends[i]) || s;
-    const v = toNumber(vals[i]);
-    if (!s || v == null || v < 0) { bad.push(raw); continue; }
+    const n = toNumber(vals[i]);
+    if (!s || n == null || n < 0) { bad.push(raw); continue; }
+    const v = convert(n, vals[i]);
     const st = s.t;
     const en = e.t > st ? e.t : st + 60000; // dates à la minute : au moins une minute
     const src = srcs[i] || '?';
@@ -285,14 +302,20 @@ const round = (v, digits) => Math.round(v * 10 ** digits) / 10 ** digits;
 // Corps reçu -> jours prêts à ranger. `today` = date du jour (AAAA-MM-JJ, UTC) pour la fenêtre.
 export function computeDays(body, today) {
   const parts = {
-    steps: body.steps_debut != null ? dedupSteps(body) : dailySums(body.steps, (v) => v),
+    steps: body.steps_debut != null ? dedupBySource(body, 'steps') : dailySums(body.steps, (v) => v),
     kcal: dailySums(body.kcal, kcalOf),
     water: dailySums(body.water, litresOf),
     sleep_h: sleepHours(body.sleep),
-    weight: lastWeights(body.weight)
+    weight: lastWeights(body.weight),
+    protein: dailySums(body.protein, gramsOf),
+    carbs: dailySums(body.carbs, gramsOf),
+    fat: dailySums(body.fat, gramsOf),
+    // Relevés bruts (montre + iPhone, dédoublonnés), sinon une liste déjà regroupée par jour.
+    active_kcal: body.active_debut != null ? dedupBySource(body, 'active', kcalOf) : dailySums(body.active, kcalOf)
   };
-  const digits = { steps: 0, kcal: 0, water: 2, sleep_h: 2, weight: 2 };
+  const digits = { steps: 0, kcal: 0, water: 2, sleep_h: 2, weight: 2, protein: 1, carbs: 1, fat: 1, active_kcal: 0 };
   const first = addDay(today, -DAYS_BACK);
+  const firstActive = addDay(today, -ACTIVE_DAYS_BACK);
   const last = addDay(today, 1); // fuseaux en avance sur UTC
   const days = {};
   let ignored = 0;
@@ -306,10 +329,10 @@ export function computeDays(body, today) {
     if (part.bad.length) d.ecartee = String(part.bad[0]).slice(0, 120);
     if (part.extra) Object.assign(d, part.extra);
     for (const [day, raw] of Object.entries(part.out)) {
-      if (day < first || day > last) { outOfRange++; continue; }
+      if (day < (field === 'active_kcal' ? firstActive : first) || day > last) { outOfRange++; continue; }
       const v = round(raw, digits[field]);
       // Santé renvoie 0 les jours sans saisie (eau, calories) : ce n'est pas une donnée, on n'écrase rien.
-      if (v === 0 && (field === 'water' || field === 'kcal')) continue;
+      if (v === 0 && ['water', 'kcal', 'protein', 'carbs', 'fat'].includes(field)) continue;
       const [min, max] = LIMITS[field];
       if (v < min || v > max) { ignored++; d.horsLimites = `${day} : ${v}`; continue; }
       (days[day] = days[day] || { day })[field] = v;

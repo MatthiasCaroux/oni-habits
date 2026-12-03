@@ -15,10 +15,12 @@ Des textes avec une ligne par relevé : au format `début|fin|valeur|unité`, sa
 | `water` | Eau | par jour |
 | `sleep` | Analyse du sommeil | aucun (chaque phase) |
 | `weight` | Poids | aucun (chaque pesée) |
+| `protein`, `carbs`, `fat` | Protéines, Glucides, Lipides totaux (appli de nutrition) | par jour |
+| `active_debut`, `active_fin`, `active_valeur`, `active_source` | Énergie active | aucun (relevés bruts des **3 derniers jours**, dédoublonnés par le serveur) |
 
 Le serveur fait tous les calculs (doublons montre + iPhone, nuit, unités) : le raccourci ne fait que recopier.
 
-Toutes les recherches prennent **les 15 derniers jours**. C'est une fenêtre glissante : le jour le plus ancien n'arrive qu'en partie, alors le serveur ne garde que les 14 jours les plus récents (aujourd'hui compris).
+Toutes les recherches prennent **les 15 derniers jours**, sauf l'énergie active (**3 derniers jours** : la montre en enregistre beaucoup). C'est une fenêtre glissante : le jour le plus ancien n'arrive qu'en partie, alors le serveur ne garde que les 14 jours les plus récents (aujourd'hui compris).
 
 ---
 
@@ -74,6 +76,25 @@ Les pas sont comptés à la fois par l'iPhone et par la montre (et parfois une a
 
    Les quatre listes sont dans le même ordre : le serveur les lit ligne à ligne ensemble.
 
+## 3 bis. L'énergie active (comme les pas, sur 3 jours)
+
+La montre et l'iPhone l'enregistrent tous les deux : on envoie les relevés bruts avec leur source, le serveur dédoublonne (montre d'abord). Ils sont très nombreux, d'où la fenêtre courte : le bilan n'a besoin que d'aujourd'hui et d'hier.
+
+1. **Rechercher des échantillons Santé** :
+   - **Type** : Énergie active (Active Energy) en **kcal**
+   - **Date de début** est **dans les 3 derniers jours**
+   - **Regrouper par** : Aucun · **Limite** : désactivée
+2. Comme pour les pas, quatre fois **Combiner le texte** (Nouvelles lignes) puis **Définir la variable** :
+
+   | Combiner (propriété de *Échantillons de Santé*) | Définir la variable |
+   |---|---|
+   | Date de début (ISO 8601 avec l'heure) | `ActifDebut` |
+   | Date de fin (ISO 8601 avec l'heure) | `ActifFin` |
+   | Valeur | `ActifValeur` |
+   | Source | `ActifSource` |
+
+   Astuce : duplique les huit actions des pas (appui long → **Dupliquer**) puis change le type, la période et les noms de variables.
+
 ## 4. Calories et eau (bloc avec boucle)
 
 Une seule app les enregistre : pas de doublons, on peut les regrouper par jour.
@@ -87,6 +108,18 @@ Une seule app les enregistre : pas de doublons, on peut les regrouper par jour.
 3. Dans la boucle, **Formater** : **Élément de répétition → Date de début**, ISO 8601 avec l'heure.
 4. Dans la boucle, **Texte** : **Date formatée** `||` **Élément de répétition** (Valeur) `|` **Unité** (deux barres après la date, une seule avant l'unité).
 5. Après **Fin de la récurrence** : **Combiner** *Résultats de la répétition* avec **Nouvelles lignes** → **Définir la variable** `Calories` / `Eau` sur **Texte combiné**.
+
+## 4 bis. Les macros (même bloc que les calories, trois fois)
+
+Ton appli de nutrition (MyFitnessPal, Yazio, Lifesum…) doit écrire dans Santé : dans ses réglages, active la connexion à Santé pour les protéines, glucides et lipides.
+
+Duplique le bloc des calories (de **Rechercher** jusqu'à **Définir la variable**) trois fois et change seulement :
+
+| Type (en **g**) | Définir la variable |
+|---|---|
+| Protéines | `Proteines` |
+| Glucides | `Glucides` |
+| Lipides totaux | `Lipides` |
 
 ## 5. Le sommeil
 
@@ -126,12 +159,19 @@ Une seule app les enregistre : pas de doublons, on peut les regrouper par jour.
      | `water` | Eau |
      | `sleep` | Sommeil |
      | `weight` | Poids |
+     | `protein` | Proteines |
+     | `carbs` | Glucides |
+     | `fat` | Lipides |
+     | `active_debut` | ActifDebut |
+     | `active_fin` | ActifFin |
+     | `active_valeur` | ActifValeur |
+     | `active_source` | ActifSource |
 2. **Pour les essais seulement**, ajoute à la fin **Afficher le résultat** (Contenu de l'URL). On l'enlèvera avant de partager.
 
 ## 8. Premier essai
 
 1. Ouvre ONI Habits (version v11 : le bandeau « Mettre à jour » si besoin) → **Profil** → **App Santé** → **Connecter l'app Santé**.
-2. Raccourcis s'ouvre et lance « ONI Santé ». La première fois, iOS demande l'accès à Santé : **autorise tout** (pas, énergie alimentaire, eau, sommeil, poids). iOS peut aussi demander d'autoriser l'accès au fichier et à `irsakotcfnetvrvkmlaz.supabase.co` : **Toujours autoriser**.
+2. Raccourcis s'ouvre et lance « ONI Santé ». La première fois, iOS demande l'accès à Santé : **autorise tout** (pas, énergie alimentaire, eau, sommeil, poids, protéines, glucides, lipides, énergie active). iOS peut aussi demander d'autoriser l'accès au fichier et à `irsakotcfnetvrvkmlaz.supabase.co` : **Toujours autoriser**.
 3. Le résultat doit ressembler à `{"ok":true,"days":[…],"ignored":0,"outOfRange":0}`. Fais-en une capture et envoie-la-moi.
 4. Reviens dans ONI Habits : les chiffres arrivent dans la saisie avec le badge **SANTÉ** (en quelques secondes).
 

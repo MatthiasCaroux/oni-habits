@@ -9,6 +9,10 @@ export const emptyDay = () => ({
   mobility: false,
   steps: null,
   kcal: null,
+  protein: null, // g
+  carbs: null, // g
+  fat: null, // g
+  activeKcal: null, // énergie active (montre / iPhone)
   water: 0,
   session: null, // 'done' | 'rest' | null
   sleep: null,
@@ -39,6 +43,7 @@ export const ROUTINES = [
   { id: 'steps', rhythm: 'day', name: 'Pas', xp: '+20 XP' },
   { id: 'kcal', rhythm: 'day', name: 'Calories', xp: '+20 XP' },
   { id: 'water', rhythm: 'day', name: 'Eau', xp: '+10 XP' },
+  { id: 'macros', rhythm: 'day', name: 'Macros (protéines, glucides, lipides)', xp: 'Sans XP' },
   { id: 'sleep', rhythm: 'day', name: 'Sommeil', xp: '+10 XP' },
   { id: 'session', rhythm: 'day', name: 'Séances', xp: '+40 XP' },
   { id: 'checkin', rhythm: 'day', name: 'Forme (fatigue, douleur)', xp: '+10 XP' },
@@ -59,7 +64,7 @@ function defaults() {
     v: 1,
     createdAt: ymd(today()),
     profile: null, // { name }
-    targets: { steps: 10000, kcalMin: 2000, kcalMax: 2400, water: 2, sessions: 4 },
+    targets: { steps: 10000, kcalMin: 2000, kcalMax: 2400, water: 2, sessions: 4, protein: null, carbs: null, fat: null },
     routines: {}, // { id: false } pour une routine de base désactivée
     reminder: { on: false, time: '20:00' }, // rappel du soir (envoyé par le serveur)
     tz: null, // fuseau horaire, pour l'heure du rappel

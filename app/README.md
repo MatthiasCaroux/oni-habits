@@ -4,6 +4,7 @@ L'app de routine des athlètes ONI Coaching, installable sur iPhone et Android (
 
 - **Jour** : souplesse du matin, pas (+1 000 en un geste), calories, eau, sommeil par tranches, séance ou repos, forme, plus les habitudes perso.
 - **Mes habitudes** : chaque routine de base s'active ou se désactive ; une routine désactivée disparaît et ne compte plus dans l'XP.
+- **Bilan du jour** (« Daily Lock In », demandé par le coach) : score /100 selon l'écart à chaque objectif (pas, sommeil, calories, protéines, glucides, lipides, eau), énergie active, séance ou repos. Accès depuis l'accueil ou en touchant la notification du soir ; bouton **Partager en story** (image 1080 × 1920).
 - **Semaine** : nombre de séances et cases, pesée, retours vidéo (case), bilan de la semaine avec le coach (case), retour rehab (case optionnelle).
 - **Mois** : payer le coach (rappel sans XP).
 - **Social** : « Prochainement ».
@@ -73,6 +74,7 @@ sw.js                 cache hors ligne
 css/app.css           styles (DA du site ONI)
 js/app.js             routes, actions, champs
 js/views.js           les écrans
+js/bilan.js           bilan du jour et image pour la story
 js/xp.js              barème, séries, rangs
 js/store.js           données locales, export / import
 js/dates.js           dates et semaines
