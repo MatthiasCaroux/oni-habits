@@ -201,7 +201,7 @@ export function bilanLink(key) {
 
 const C = {
   bg: '#0A0A0A', card: '#120A0A', line: '#2A1418', track: '#2A1418', fg: '#F4F0F0', muted: '#A99D9F',
-  ok: '#5BD69A', warn: '#F2B33D', bad: '#FF3B4E', red: '#FF010A', redText: '#FF3B4E', rest: '#F4F0F0'
+  ok: '#5BD69A', warn: '#F2B33D', bad: '#E8505C', red: '#DD2230', redText: '#E8505C', rest: '#F4F0F0'
 };
 const FONT = 'Montserrat, system-ui, -apple-system, sans-serif';
 const NUM = "'Bebas Neue', Impact, sans-serif";
@@ -244,8 +244,8 @@ export function drawStory(r) {
   ctx.fillRect(0, 0, 1080, 1920);
   // Lueur rouge discrète derrière la carte.
   const glow = ctx.createRadialGradient(540, 960, 80, 540, 960, 900);
-  glow.addColorStop(0, 'rgba(238,0,29,0.16)');
-  glow.addColorStop(1, 'rgba(238,0,29,0)');
+  glow.addColorStop(0, 'rgba(204,31,45,0.16)');
+  glow.addColorStop(1, 'rgba(204,31,45,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 1080, 1920);
 
