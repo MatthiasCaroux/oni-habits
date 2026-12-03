@@ -6,8 +6,8 @@ import {
 } from './dates.js';
 import { ROUTINES, activeHabits, getDay, getMonth, getState, getWeek, isOn } from './store.js';
 import { SLEEP_BANDS, XP, dayMax, dayScore, habitActiveOn, levelOf, sessionsOfWeek, sleepBand, streaks, totalXp, weekKeyOfToday, weekMax, weekScore } from './xp.js';
-import { allTrends, hero, stepsChart, summaryTiles } from './stats.js';
-import { bilanLink, lockInCard } from './bilan.js';
+import { allTrends } from './stats.js';
+import { lockInCard, recap } from './bilan.js';
 import { findAthlete, ranking, safeCard, social, todayScore } from './social.js';
 import { checkRow, esc, fr, frDec, icon, logo, nav, segmented, segs } from './ui.js';
 import { accountFirstName, cloud, pushPermission } from './cloud.js';
@@ -304,8 +304,6 @@ function levelBadge(lv) {
   </a>`;
 }
 
-const PERIODS = [7, 14, 30];
-
 export function dayView(key, ui = {}) {
   const s = getState();
   const date = parseYmd(key);
@@ -316,17 +314,11 @@ export function dayView(key, ui = {}) {
   const lv = levelOf(totalXp());
   const title = isToday ? 'Aujourd’hui' : daysBetween(date, today()) === 1 ? 'Hier' : fmtShort(date);
   const canPrev = daysBetween(date, today()) < 7;
-  const period = PERIODS.includes(ui.period) ? ui.period : 7;
 
   const formeSub = d.fatigue == null ? 'Fatigue, douleur'
     : d.pain ? `Douleur signalée${d.painZone ? ' · ' + d.painZone : ''}` : 'Aucune douleur signalée';
   const formeLabel = d.fatigue == null ? 'Forme' : `Forme · fatigue ${d.fatigue}/5`;
   const xpOf = (k) => (sc.checks[k] ? `+${XP[k]}` : XP[k]);
-
-  const wKey = weekKey(date);
-  const ws = weekScore(wKey);
-  const boxes = [];
-  for (let i = 0; i < ws.planned; i++) boxes.push(`<i class="${i < ws.done ? 'on' : ''}">${i < ws.done ? icon.check(12) : ''}</i>`);
 
   const habits = s.habits.filter((h) => h.rhythm === 'day' && habitActiveOn(h, key));
   const quick = [
@@ -343,15 +335,16 @@ export function dayView(key, ui = {}) {
       </span>
     </header>
     <main class="main">
+      ${jsm('jour')}
       <div class="dayhead">
         <button type="button" class="iconbtn" data-act="day-prev" aria-label="Jour précédent"${canPrev ? '' : ' disabled'}>${icon.prev()}</button>
         <div class="head-txt"><div class="kicker">${esc(fmtLong(date))}</div><h1 class="title">${esc(title)}</h1></div>
         <button type="button" class="iconbtn" data-act="day-next" aria-label="Jour suivant"${isToday ? ' disabled' : ''}>${icon.next()}</button>
       </div>
 
-      ${hero(key)}
+      ${lockInCard(recap(key))}
       <div class="quick-row">${quick}</div>
-      ${bilanLink(key)}
+      <button type="button" class="btn" data-act="bilan-share">${icon.share()} Partager en story</button>
 
       <div class="sec-h"><h2>Ma journée</h2></div>
       <div class="list noxp">
@@ -370,21 +363,16 @@ export function dayView(key, ui = {}) {
         ${habits.map((h) => checkRow({ act: 'toggle-habit', arg: h.id, checked: !!d.habits[h.id], label: h.name, sub: 'Habitude perso', xp: d.habits[h.id] ? `+${XP.habit}` : XP.habit })).join('')}
       </div>
 
-      ${isOn('session') ? `<a class="weekstrip" href="#/semaine/${wKey}">
-        <span class="k">Semaine<br><b>${ws.done} / ${ws.planned} séances</b></span>
-        <span class="boxes">${boxes.join('')}</span>
-        <span class="go">${icon.next()}</span>
-      </a>` : ''}
-
-      <div class="sec-h trend-h"><h2>Tendances</h2>
-        <span class="pseg" role="group" aria-label="Période">${PERIODS.map((p) =>
-          `<button type="button" class="${p === period ? 'on' : ''}" aria-pressed="${p === period}" data-act="period" data-arg="${p}">${p} j</button>`).join('')}</span>
-      </div>
-      ${stepsChart(key, period)}
-      ${summaryTiles(key, period)}
-      <a class="morelink" href="#/tendances/${key}">Toutes mes tendances ${icon.next()}</a>
+      <a class="morelink" href="#/tendances/${key}">Mes tendances ${icon.next()}</a>
     </main>
     ${nav('jour')}`;
+}
+
+// Sélecteur Jour / Semaine / Mois, en haut de l'Accueil.
+function jsm(active) {
+  const items = [['jour', 'J', 'Jour'], ['semaine', 'S', 'Semaine'], ['mois', 'M', 'Mois']];
+  return `<nav class="seg jsm" aria-label="Période">${items.map(([id, l, full]) =>
+    `<a href="#/${id}" class="${id === active ? 'on' : ''}"${id === active ? ' aria-current="page"' : ''} aria-label="${full}">${l}</a>`).join('')}</nav>`;
 }
 
 // ---------- Tendances ----------
@@ -561,6 +549,7 @@ export function weekView(wKey) {
       </div>`
     })}
     <main class="main">
+      ${jsm('semaine')}
       ${isOn('session') ? `<section class="sec">
         <div class="sec-h"><h2>Séances</h2><span class="tag${all ? ' ok' : ''}">${all ? `+${XP.allSessions} XP gagnés` : `+${XP.allSessions} XP si toutes faites`}</span></div>
         <span class="lab">Combien de séances cette semaine ?</span>
@@ -600,7 +589,7 @@ export function weekView(wKey) {
       ${!['session', 'weight', 'video', 'review', 'rehab'].some(isOn) && !habits.length ? '<p class="hint center">Rien cette semaine. Active des routines dans <a href="#/habitudes">Mes habitudes</a>.</p>' : ''}
 
     </main>
-    ${nav('semaine')}`;
+    ${nav('jour')}`;
 }
 
 // ---------- Mois ----------
@@ -632,6 +621,7 @@ export function monthView(mKey) {
       </div>`
     })}
     <main class="main">
+      ${jsm('mois')}
       ${isOn('coachPaid') ? `<section class="sec">
         <div class="sec-h"><h2>À faire ce mois-ci</h2></div>
         <button type="button" class="item bigcheck${m.coachPaid ? '' : ' hl'}" role="checkbox" aria-checked="${m.coachPaid}" data-act="toggle-paid">
@@ -652,7 +642,7 @@ export function monthView(mKey) {
         <ul class="history">${history.join('')}</ul>
       </section>` : ''}
     </main>
-    ${nav('mois')}`;
+    ${nav('jour')}`;
 }
 
 // ---------- Social (prochainement) ----------

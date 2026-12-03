@@ -40,13 +40,13 @@ export function logo(size = 26) {
 }
 
 export function nav(active) {
+  // Trois onglets ; Jour, Semaine et Mois sont dans l'Accueil (sélecteur J / S / M en haut).
   const tabs = [
     { id: 'jour', label: 'Accueil', ic: icon.day() },
-    { id: 'semaine', label: 'Semaine', ic: icon.week() },
-    { id: 'mois', label: 'Mois', ic: icon.month() },
     { id: 'communaute', label: 'Social', ic: icon.people() },
     { id: 'profil', label: 'Profil', ic: icon.user() }
   ];
+  if (active === 'semaine' || active === 'mois') active = 'jour';
   return `<nav class="nav" aria-label="Navigation principale">${tabs.map((t) =>
     `<a href="#/${t.id}"${t.id === active ? ' aria-current="page"' : ''}>${t.ic}<span>${t.label}</span></a>`).join('')}</nav>`;
 }

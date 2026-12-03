@@ -367,7 +367,7 @@ i.x { background: transparent; }
 /* ---------- Barre du bas ---------- */
 .nav {
   position: sticky; bottom: 0; z-index: 5;
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 8px 4px calc(10px + var(--safe-bottom));
   background: rgba(11, 10, 11, .96);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
@@ -844,3 +844,9 @@ html[data-slide="back"]::view-transition-new(root) { animation-name: vt-in-left;
 .ath .xpv small { font-family: var(--body); font-size: 10px; font-weight: 700; color: var(--muted); }
 .athstats .tile2 b { font-size: 26px; }
 .seg button[data-act="social-tab"] { font-family: var(--body); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+
+/* ---------- Accueil : sélecteur J / S / M ---------- */
+.jsm { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.jsm a { display: flex; align-items: center; justify-content: center; min-height: 40px; color: var(--muted); text-decoration: none; font-family: var(--numeral); font-size: 22px; line-height: 1; }
+.jsm a + a { border-left: 1px solid var(--line); }
+.jsm a.on { background: var(--red); color: #fff; }

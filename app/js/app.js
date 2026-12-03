@@ -6,7 +6,7 @@ import {
   patchDay, patchDayByHand, patchMonth, patchWeek, patchWeekByHand, resetAll, subscribe, update
 } from './store.js';
 import { connectHealth, disconnectHealth, syncHealth } from './sante.js';
-import { bilanView, prepareStory, shareStory } from './bilan.js';
+import { prepareStory, shareStory } from './bilan.js';
 import { loadSocial } from './social.js';
 import { sessionsOfWeek, plannedSessions } from './xp.js';
 import { num, toast } from './ui.js';
@@ -71,7 +71,7 @@ function render() {
       case 'saisie': html = saisieView(r.day); break;
       case 'tendances': html = tendancesView(r.day); break;
       case 'forme': html = formeView(r.day); break;
-      case 'bilan': html = bilanView(r.day); break;
+      case 'bilan': html = dayView(r.day, ui); break; // l'accueil est le bilan (lien de la notification)
       case 'semaine': html = weekView(r.week); break;
       case 'mois': html = monthView(r.month); break;
       case 'communaute': html = socialView(ui); break;
@@ -90,7 +90,7 @@ function render() {
   window.scrollTo(0, root._lastRoute === location.hash ? scrollY : 0);
   root._lastRoute = location.hash;
   // Image de la story préparée d'avance : sur iPhone, le partage doit partir dès le toucher.
-  if (r.name === 'bilan' && s.profile) prepareStory(r.day).catch(() => {});
+  if ((r.name === 'jour' || r.name === 'bilan') && s.profile) prepareStory(r.day).catch(() => {});
   // Social : la liste se relit à l'ouverture (au plus une fois par minute).
   if ((r.name === 'communaute' || r.name === 'athlete') && s.profile) loadSocial().catch(() => {});
   if (focused) {
