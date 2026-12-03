@@ -33,13 +33,10 @@ export function sleepBand(h) {
   return h < 6 ? 0 : h < 7 ? 1 : h < 8 ? 2 : 3;
 }
 
-export const RANKS = [
-  { name: 'Kōhai', xp: 0 },
-  { name: 'Senpai', xp: 1500 },
-  { name: 'Samouraï', xp: 5000 },
-  { name: 'Shōgun', xp: 12000 },
-  { name: 'Oni', xp: 25000 }
-];
+// Niveaux sans fin : atteindre le niveau n demande 50 × n × (n − 1) XP.
+// Environ 120 XP par jour complet : niveau 10 en ~5 semaines, 20 en ~5 mois, 30 en ~1 an.
+const LEVEL_STEP = 50;
+export const levelXp = (n) => LEVEL_STEP * n * (n - 1);
 
 // Une habitude perso compte pour une période si elle existait à ce moment-là.
 export function habitActiveOn(h, dateKey) {
@@ -138,13 +135,12 @@ export function totalXp() {
   return sum;
 }
 
-export function rankOf(xp) {
-  let i = 0;
-  RANKS.forEach((r, idx) => { if (xp >= r.xp) i = idx; });
-  const rank = RANKS[i];
-  const next = RANKS[i + 1] || null;
-  const pct = next ? (xp - rank.xp) / (next.xp - rank.xp) : 1;
-  return { index: i, rank, next, pct, toNext: next ? next.xp - xp : 0 };
+export function levelOf(xp) {
+  let level = Math.max(1, Math.floor((1 + Math.sqrt(1 + (4 * Math.max(0, xp)) / LEVEL_STEP)) / 2));
+  while (levelXp(level + 1) <= xp) level++;
+  while (level > 1 && levelXp(level) > xp) level--;
+  const from = levelXp(level); const to = levelXp(level + 1);
+  return { level, pct: (xp - from) / (to - from), toNext: to - xp };
 }
 
 // Série : jours complets d'affilée. Un joker par semaine couvre un jour raté.

@@ -41,7 +41,7 @@ export function logo(size = 26) {
 
 export function nav(active) {
   const tabs = [
-    { id: 'jour', label: 'Jour', ic: icon.day() },
+    { id: 'jour', label: 'Accueil', ic: icon.day() },
     { id: 'semaine', label: 'Semaine', ic: icon.week() },
     { id: 'mois', label: 'Mois', ic: icon.month() },
     { id: 'communaute', label: 'Social', ic: icon.people() },

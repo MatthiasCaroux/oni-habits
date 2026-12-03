@@ -15,7 +15,9 @@ export const emptyDay = () => ({
   fatigue: null,
   pain: null, // true | false | null (pas encore répondu)
   painZone: null,
-  habits: {}
+  habits: {},
+  src: {}, // { steps: 'sante', … } : champs remplis par l'app Santé
+  healthAt: null // version de la ligne Santé déjà appliquée à ce jour
 });
 
 export const emptyWeek = () => ({
@@ -24,7 +26,9 @@ export const emptyWeek = () => ({
   video: false,
   rehab: false,
   sentAt: null, // bilan fait avec le coach (date de la case)
-  habits: {}
+  habits: {},
+  src: {}, // { weight: 'sante' } : pesée venue de l'app Santé
+  healthAt: null
 });
 
 export const emptyMonth = () => ({ coachPaid: false, paidAt: null, habits: {} });
@@ -57,6 +61,8 @@ function defaults() {
     profile: null, // { name }
     targets: { steps: 10000, kcalMin: 2000, kcalMax: 2400, water: 2, sessions: 4 },
     routines: {}, // { id: false } pour une routine de base désactivée
+    reminder: { on: false, time: '20:00' }, // rappel du soir (envoyé par le serveur)
+    tz: null, // fuseau horaire, pour l'heure du rappel
     days: {},
     weeks: {},
     months: {},
@@ -72,6 +78,7 @@ function migrate(data) {
     ...rest,
     targets: { ...base.targets, ...(data.targets || {}) },
     routines: data.routines || {},
+    reminder: { ...base.reminder, ...(data.reminder || {}) },
     days: data.days || {},
     weeks: data.weeks || {},
     months: data.months || {},
@@ -130,6 +137,18 @@ export function patchDay(key, patch) {
 }
 export function patchWeek(key, patch) {
   update((s) => { s.weeks[key] = { ...getWeek(key), ...patch }; });
+}
+// Saisie à la main : ces champs ne viennent plus de l'app Santé (jusqu'à sa prochaine réception).
+function byHand(src, patch) {
+  const next = { ...(src || {}) };
+  Object.keys(patch).forEach((f) => delete next[f]);
+  return next;
+}
+export function patchDayByHand(key, patch) {
+  update((s) => { const d = getDay(key); s.days[key] = { ...d, ...patch, src: byHand(d.src, patch) }; });
+}
+export function patchWeekByHand(key, patch) {
+  update((s) => { const w = getWeek(key); s.weeks[key] = { ...w, ...patch, src: byHand(w.src, patch) }; });
 }
 export function patchMonth(key, patch) {
   update((s) => { s.months[key] = { ...getMonth(key), ...patch }; });

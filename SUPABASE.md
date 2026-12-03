@@ -51,6 +51,42 @@ Personne ne pourra alors créer de compte autrement que par Google.
 
 Le Client secret reste entre Google et Supabase : pas besoin de me l'envoyer.
 
+## 5 bis. Connexion Google depuis l'app installée (iPhone)
+
+Sur iPhone, l'app installée ouvre Google dans une fenêtre Safari séparée, qui ne voit pas les données de l'app. Pour que la connexion revienne dans l'app :
+
+**SQL Editor** → **New query** : colle tout `supabase/handoff.sql` → **Run**.
+
+## Projet en pause
+
+Sur le plan gratuit, Supabase met le projet en pause après une semaine sans activité : l'app ne peut plus se connecter ni synchroniser. Dans le tableau de bord Supabase, ouvre le projet → **Restore project**, puis attends quelques minutes.
+
+## 7. Les rappels (notifications)
+
+Les fichiers `supabase/secrets.local.txt` et `supabase/cron.local.sql` contiennent des clés secrètes : ils restent sur ce PC (exclus de git), ne les envoie à personne.
+
+1. **SQL Editor** → **New query** : colle tout `supabase/rappels.sql` → **Run**.
+2. **Edge Functions** → **Deploy a new function** → **Via Editor** :
+   - Nom de la fonction : `rappel`
+   - Remplace tout le code par le contenu de `supabase/functions/rappel/index.ts`
+   - **Deploy function**
+3. Dans la fonction `rappel` → **Details** (ou *Settings*) : désactive **Enforce JWT verification** (ou *Verify JWT*) → **Save**. La fonction vérifie elle-même qui l'appelle.
+4. **Edge Functions** → **Secrets** : ajoute les 3 lignes de `supabase/secrets.local.txt` (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET`), nom à gauche, valeur à droite → **Save**.
+5. **SQL Editor** → **New query** : colle tout `supabase/cron.local.sql` → **Run**. Le rappel est alors vérifié toutes les 10 minutes.
+
+## 8. Les données de l'app Santé (iPhone)
+
+Le raccourci « ONI Santé » envoie les pas, le sommeil, le poids, les calories mangées et l'eau à la fonction `sante`, qui les range dans la table `health_days`. L'app les récupère ensuite toute seule. Chaque compte a sa propre clé Santé, créée depuis l'app ; Supabase n'en garde que l'empreinte.
+
+1. **SQL Editor** → **New query** : colle tout `supabase/sante.sql` **sans rien sélectionner** → **Run**. Le tableau final doit afficher `health_days` et `health_ingest(uuid,jsonb)`.
+2. **Edge Functions** → **Deploy a new function** → **Via Editor** :
+   - Nom de la fonction : `sante`
+   - Remplace tout le code par le contenu de `supabase/functions/sante/index.ts`
+   - **Deploy function**
+3. Dans la fonction `sante` → **Details** (ou *Settings*) : désactive **Enforce JWT verification** (ou *Verify JWT*) → **Save**. La fonction vérifie elle-même la clé Santé.
+
+Aucun secret à ajouter.
+
 ## 6. C'est fini
 
 Envoie-moi le **Project URL** et la clé **anon public** : je les mets dans `app/js/config.js`, je teste et je mets en ligne.

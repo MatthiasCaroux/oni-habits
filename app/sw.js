@@ -1,6 +1,6 @@
 // Service worker ONI Habits : l'app marche hors ligne.
 // Pense à changer VERSION à chaque mise en ligne pour que les téléphones récupèrent la nouvelle version.
-const VERSION = 'oni-habits-v9';
+const VERSION = 'oni-habits-v18';
 const FONTS = 'oni-habits-fonts';
 const ASSETS = [
   './',
@@ -15,6 +15,8 @@ const ASSETS = [
   './js/views.js',
   './js/config.js',
   './js/cloud.js',
+  './js/sante.js',
+  './js/stats.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/maskable-512.png',
@@ -35,6 +37,30 @@ self.addEventListener('activate', (event) => {
       .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== FONTS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
+});
+
+// Rappel envoyé par le serveur.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = { body: event.data ? event.data.text() : '' }; }
+  event.waitUntil(self.registration.showNotification(data.title || 'ONI Habits', {
+    body: data.body || 'Pense à remplir ta journée.',
+    icon: './icons/icon-192.png',
+    badge: './icons/favicon-64.png',
+    tag: 'oni-rappel',
+    data: { url: data.url || './#/jour' }
+  }));
+});
+
+// Appui sur la notification : on ouvre (ou on ramène) l'app sur la journée.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || './#/jour', self.registration.scope).href;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const win = list.find((c) => c.url.startsWith(self.registration.scope));
+    if (win) return win.navigate(url).then((c) => (c || win).focus()).catch(() => win.focus());
+    return self.clients.openWindow(url);
+  }));
 });
 
 self.addEventListener('fetch', (event) => {

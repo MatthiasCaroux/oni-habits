@@ -1,6 +1,10 @@
 # Certificat du proxy de l'entreprise : propre au PC pro, ne pas publier
 corporate-root-ca.pem
 
+# Clés privées des rappels (à coller dans Supabase, jamais publiées)
+*.local.txt
+*.local.sql
+
 # Liens locaux vers les hébergeurs
 app/.vercel/
 app/.netlify/

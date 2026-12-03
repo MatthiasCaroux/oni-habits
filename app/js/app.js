@@ -3,17 +3,20 @@
 import { addDays, addMonths, daysBetween, monthKey, parseMonth, parseYmd, today, weekKey, ymd } from './dates.js';
 import {
   activeHabits, askPersistence, exportJson, getDay, getMonth, getState, getWeek, importJson, isOn,
-  patchDay, patchMonth, patchWeek, resetAll, subscribe, update
+  patchDay, patchDayByHand, patchMonth, patchWeek, patchWeekByHand, resetAll, subscribe, update
 } from './store.js';
+import { connectHealth, disconnectHealth, syncHealth } from './sante.js';
 import { sessionsOfWeek, plannedSessions } from './xp.js';
 import { num, toast } from './ui.js';
-import { accountFirstName, cloud, initCloud, onCloudChange, signInGoogle, signOut, syncNow } from './cloud.js';
 import {
-  accountView, dayView, habitsView, monthView, onboardingView, profileView, saisieView, socialView, targetsView, weekView
+  accountFirstName, cloud, enablePush, initCloud, onCloudChange, pushPermission, signInGoogle, signOut, syncNow, testPush
+} from './cloud.js';
+import {
+  accountView, dayView, formeView, habitsView, tendancesView, handoffView, monthView, onboardingView, profileView, saisieView, socialView, targetsView, weekView
 } from './views.js';
 
 const root = document.getElementById('app');
-const ui = { draftName: '', habitName: '', habitRhythm: 'day', busy: false, skipAccount: false };
+const ui = { draftName: '', habitName: '', habitRhythm: 'day', busy: false, skipAccount: false, period: 7 };
 let installPrompt = null;
 
 // ---------- Routes ----------
@@ -24,7 +27,7 @@ function route() {
   const arg = parts[1] || null;
   const todayKey = ymd(today());
   switch (name) {
-    case 'saisie': return { name, day: validDay(arg) || todayKey };
+    case 'saisie': case 'tendances': case 'forme': return { name, day: validDay(arg) || todayKey };
     case 'semaine': return { name, week: arg && /^\d{4}-\d{2}-\d{2}$/.test(arg) ? weekKey(parseYmd(arg)) : weekKey(today()) };
     case 'mois': return { name, month: arg && /^\d{4}-\d{2}$/.test(arg) ? arg : monthKey(today()) };
     case 'communaute': case 'profil': case 'habitudes': case 'objectifs': case 'compte': return { name };
@@ -39,6 +42,10 @@ function validDay(k) {
 
 const go = (hash) => { location.hash = hash; };
 
+function timeZone() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris'; } catch (e) { return 'Europe/Paris'; }
+}
+
 // ---------- Rendu ----------
 
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -50,20 +57,24 @@ function render() {
   const scrollY = window.scrollY;
   const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.input : null;
   let html;
-  if (r.name === 'compte') {
+  if (cloud.handoff === 'sent') {
+    html = handoffView();
+  } else if (r.name === 'compte') {
     html = accountView(ui);
   } else if (!s.profile) {
     html = onboardingView(ui);
   } else {
     switch (r.name) {
       case 'saisie': html = saisieView(r.day); break;
+      case 'tendances': html = tendancesView(r.day); break;
+      case 'forme': html = formeView(r.day); break;
       case 'semaine': html = weekView(r.week); break;
       case 'mois': html = monthView(r.month); break;
       case 'communaute': html = socialView(); break;
-      case 'profil': html = profileView({ canInstall: !!installPrompt, iosHint: isIos() && !isStandalone() }); break;
+      case 'profil': html = profileView({ canInstall: !!installPrompt, iosHint: isIos() && !isStandalone(), ios: isIos() }); break;
       case 'habitudes': html = habitsView(ui); break;
       case 'objectifs': html = targetsView(); break;
-      default: html = dayView(r.day);
+      default: html = dayView(r.day, ui);
     }
   }
   const sameScreen = root._lastRoute === location.hash;
@@ -121,7 +132,42 @@ document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
 }, true));
 
 subscribe(scheduleRender);
-window.addEventListener('hashchange', render);
+// ---------- Transitions entre les pages ----------
+// Onglets du bas : glissement selon leur ordre. Pages de détail (saisie, forme…) :
+// elles arrivent par la droite et repartent par la gauche. Même page à une autre date :
+// glissement vers le passé ou le futur.
+const TABS = ['jour', 'semaine', 'mois', 'communaute', 'profil'];
+const DETAIL = { saisie: 'jour', forme: 'jour', tendances: 'jour', habitudes: 'profil', objectifs: 'profil', compte: 'profil' };
+let shownRoute = route();
+let currentSlide = null;
+
+function slideDirection(from, to) {
+  if (from.name === to.name) {
+    const k1 = from.day || from.week || from.month || '';
+    const k2 = to.day || to.week || to.month || '';
+    return k1 === k2 ? null : k2 > k1 ? 'fwd' : 'back';
+  }
+  if (DETAIL[to.name] && !DETAIL[from.name]) return 'fwd';
+  if (DETAIL[from.name] && !DETAIL[to.name]) return 'back';
+  const i1 = TABS.indexOf(DETAIL[from.name] || from.name);
+  const i2 = TABS.indexOf(DETAIL[to.name] || to.name);
+  return i2 >= i1 ? 'fwd' : 'back';
+}
+
+function onRouteChange() {
+  const next = route();
+  const dirn = slideDirection(shownRoute, next);
+  shownRoute = next;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!dirn || calm || !document.startViewTransition || !getState().profile) { render(); return; }
+  document.documentElement.dataset.slide = dirn;
+  const t = document.startViewTransition(() => render());
+  currentSlide = t;
+  t.ready.catch(() => {}); // une page changée très vite annule l'animation précédente : normal
+  t.finished.catch(() => {}).then(() => { if (currentSlide === t) delete document.documentElement.dataset.slide; });
+}
+
+window.addEventListener('hashchange', onRouteChange);
 
 // ---------- Actions (boutons) ----------
 
@@ -143,25 +189,6 @@ function toggleHabit(id) {
     const d = getDay(k);
     patchDay(k, { habits: { ...d.habits, [id]: !d.habits[id] } });
   }
-}
-
-function sessionBox(index) {
-  const wk = route().week;
-  const done = sessionsOfWeek(wk);
-  if (index < done.length) {
-    patchDay(done[index], { session: null });
-    return;
-  }
-  // Coche aujourd'hui si c'est dans cette semaine, sinon le dernier jour libre de la semaine.
-  const monday = parseYmd(wk);
-  const todayKey = ymd(today());
-  const candidates = [];
-  for (let i = 6; i >= 0; i--) {
-    const k = ymd(addDays(monday, i));
-    if (k <= todayKey && getDay(k).session !== 'done') candidates.push(k);
-  }
-  if (!candidates.length) { toast('Tous les jours de la semaine sont déjà cochés'); return; }
-  patchDay(candidates[0], { session: 'done' });
 }
 
 function download(name, text) {
@@ -198,10 +225,10 @@ const actions = {
   'water-add'(arg) {
     const k = currentDay();
     const next = Math.max(0, Math.round((getDay(k).water + parseFloat(arg)) * 100) / 100);
-    patchDay(k, { water: next });
+    patchDayByHand(k, { water: next });
   },
-  'steps-add'(arg) { const k = currentDay(); patchDay(k, { steps: (getDay(k).steps || 0) + Number(arg) }); },
-  'sleep-band'(arg) { const k = currentDay(); const v = Number(arg); patchDay(k, { sleep: getDay(k).sleep === v ? null : v }); },
+  'steps-add'(arg) { const k = currentDay(); patchDayByHand(k, { steps: (getDay(k).steps || 0) + Number(arg) }); },
+  'sleep-band'(arg) { const k = currentDay(); const v = Number(arg); patchDayByHand(k, { sleep: getDay(k).sleep === v ? null : v }); },
   routine(id) { update((s) => { s.routines = { ...(s.routines || {}), [id]: !isOn(id) }; }); },
   fatigue(arg) { patchDay(currentDay(), { fatigue: Number(arg) }); },
   pain(arg) { patchDay(currentDay(), arg === 'yes' ? { pain: true } : { pain: false, painZone: null }); },
@@ -214,7 +241,10 @@ const actions = {
     go(next > weekKey(today()) ? '#/semaine' : `#/semaine/${next}`);
   },
   planned(arg) { patchWeek(route().week, { sessions: Number(arg) }); },
-  'session-box'(arg) { sessionBox(Number(arg)); },
+  'session-day'(k) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || k > ymd(today())) return;
+    patchDay(k, { session: getDay(k).session === 'done' ? null : 'done' });
+  },
   'toggle-video'() { const wk = route().week; patchWeek(wk, { video: !getWeek(wk).video }); },
   'toggle-rehab'() { const wk = route().week; patchWeek(wk, { rehab: !getWeek(wk).rehab }); },
   'toggle-review'() { const wk = route().week; patchWeek(wk, { sentAt: getWeek(wk).sentAt ? null : new Date().toISOString() }); },
@@ -254,7 +284,46 @@ const actions = {
     try { await signInGoogle(); } catch (e) { toast('Connexion Google impossible'); }
   },
   'skip-account'() { ui.skipAccount = true; render(); },
+  period(arg) { ui.period = Number(arg); render(); },
+
+  async 'reminder-toggle'() {
+    const r = getState().reminder;
+    if (r.on && pushPermission() === 'granted') {
+      update((s) => { s.reminder = { ...s.reminder, on: false }; });
+      toast('Rappel coupé');
+      return;
+    }
+    try {
+      await enablePush();
+      update((s) => { s.reminder = { ...s.reminder, on: true }; s.tz = timeZone(); });
+      toast(`Rappel activé à ${getState().reminder.time.replace(':', ' h ')}`);
+    } catch (e) {
+      console.warn('Rappel non activé', e);
+      toast(pushPermission() === 'denied' ? 'Notifications refusées' : 'Activation impossible, réessaie');
+      render();
+    }
+  },
+  async 'reminder-test'() {
+    try {
+      const n = await testPush();
+      toast(n ? 'Notification envoyée' : 'Aucun téléphone inscrit, réactive le rappel');
+    } catch (e) {
+      console.warn('Test impossible', e);
+      toast('Envoi impossible, réessaie');
+    }
+  },
   'sync-now'() { syncNow(); },
+
+  async 'health-connect'() {
+    try { await connectHealth(); } catch (e) { console.warn('Santé', e); toast('Connexion à Santé impossible, réessaie'); }
+  },
+  async 'health-sync'() {
+    try { await syncHealth(); } catch (e) { console.warn('Santé', e); toast('Synchro Santé impossible, réessaie'); }
+  },
+  async 'health-disconnect'() {
+    if (!window.confirm('Déconnecter l\'app Santé ? Le raccourci ne pourra plus rien envoyer. Les chiffres déjà reçus restent.')) return;
+    try { await disconnectHealth(); toast('App Santé déconnectée'); } catch (e) { toast('Déconnexion impossible, réessaie'); }
+  },
   async logout() {
     if (!window.confirm('Te déconnecter ? Tes données restent sur ce téléphone.')) return;
     await signOut();
@@ -302,14 +371,15 @@ function setTarget(field, raw) {
 const inputs = {
   'draft-name'(v) { ui.draftName = v; },
   'habit-name'(v) { ui.habitName = v; },
-  steps(v) { const n = num(v); patchDay(currentDay(), { steps: n == null ? null : Math.max(0, Math.round(n)) }); },
-  kcal(v) { const n = num(v); patchDay(currentDay(), { kcal: n == null ? null : Math.max(0, Math.round(n)) }); },
-  weight(v) { const n = num(v); patchWeek(route().week, { weight: n == null || n <= 0 ? null : Math.round(n * 10) / 10 }); },
+  steps(v) { const n = num(v); patchDayByHand(currentDay(), { steps: n == null ? null : Math.max(0, Math.round(n)) }); },
+  kcal(v) { const n = num(v); patchDayByHand(currentDay(), { kcal: n == null ? null : Math.max(0, Math.round(n)) }); },
+  weight(v) { const n = num(v); patchWeekByHand(route().week, { weight: n == null || n <= 0 ? null : Math.round(n * 10) / 10 }); },
   't-steps'(v) { setTarget('steps', v); },
   't-water'(v) { setTarget('water', v); },
   't-kcalMin'(v) { setTarget('kcalMin', v); },
   't-kcalMax'(v) { setTarget('kcalMax', v); },
   'p-name'(v) { if (v.trim()) update((s) => { s.profile = { ...(s.profile || {}), name: v.trim() }; }); },
+  'reminder-time'(v) { update((s) => { s.reminder = { ...s.reminder, time: v }; s.tz = timeZone(); }); },
   'coach-name'(v) { update((s) => { s.coachName = v.trim() || 'Pierre'; }); }
 };
 

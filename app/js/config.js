@@ -3,3 +3,9 @@
 // Laisser vide = l'app marche sans compte, tout reste sur le téléphone.
 export const SUPABASE_URL = 'https://irsakotcfnetvrvkmlaz.supabase.co';
 export const SUPABASE_ANON_KEY = 'sb_publishable_7upnoLUbyznbq8xPltsPDA_Ahzi64rx';
+// Raccourci iPhone qui envoie les données de l'app Santé (nom exact dans l'app Raccourcis).
+export const HEALTH_SHORTCUT_NAME = 'ONI Santé';
+// Lien de partage iCloud du raccourci.
+export const HEALTH_SHORTCUT_URL = 'https://www.icloud.com/shortcuts/6bcfcfc5b3ea42869f55cdc82bb76450';
+// Clé publique des notifications (la clé privée est seulement dans Supabase).
+export const VAPID_PUBLIC_KEY = 'BOX_XApRbVS97DBeNb6WY4FyJEuJuuvGK2ZwloVvR4XjFZBN5-PvCqO42Ezhho3sRHxSR0pvXY5RSvfps9PkrGs';

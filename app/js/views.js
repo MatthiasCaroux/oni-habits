@@ -5,9 +5,12 @@ import {
   monthKey, monthName, mondayOf, parseMonth, parseYmd, today, weekKey, weekRangeLabel, ymd
 } from './dates.js';
 import { ROUTINES, activeHabits, getDay, getMonth, getState, getWeek, isOn } from './store.js';
-import { RANKS, SLEEP_BANDS, XP, dayMax, dayScore, habitActiveOn, rankOf, sessionsOfWeek, sleepBand, streaks, totalXp, weekMax, weekScore } from './xp.js';
+import { SLEEP_BANDS, XP, dayMax, dayScore, habitActiveOn, levelOf, sessionsOfWeek, sleepBand, streaks, totalXp, weekMax, weekScore } from './xp.js';
+import { allTrends, hero, stepsChart, summaryTiles } from './stats.js';
 import { checkRow, esc, fr, frDec, icon, logo, nav, segmented, segs } from './ui.js';
-import { accountFirstName, cloud } from './cloud.js';
+import { accountFirstName, cloud, pushPermission } from './cloud.js';
+import { HEALTH_SHORTCUT_URL } from './config.js';
+import { health, healthConnectedHere } from './sante.js';
 
 const GOOGLE_G = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 
@@ -43,6 +46,101 @@ function accountBlock() {
     </section>`;
 }
 
+// Badge « Santé » à côté d'un chiffre venu de l'app Santé.
+const fromHealth = (src, field) => (src && src[field] === 'sante' ? '<span class="tag src">Santé</span>' : '');
+
+function sinceLabel(d) {
+  if (!d) return 'Rien reçu pour l\'instant';
+  const min = Math.round((Date.now() - d.getTime()) / 60000);
+  if (min < 2) return 'Reçu à l\'instant';
+  if (min < 60) return `Reçu il y a ${min} min`;
+  const hm = `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;
+  if (ymd(d) === ymd(today())) return `Reçu aujourd'hui à ${hm}`;
+  return `Reçu le ${d.getDate()}/${d.getMonth() + 1} à ${hm}`;
+}
+
+// Mini-guide des automatisations : iOS ne laisse aucune app les créer, l'athlète le fait une fois.
+function autoGuide() {
+  const step = (title, trigger) => `<li><b>${title}</b> : onglet <b>Automatisation</b> → <b>+</b> → ${trigger} → <b>Exécuter immédiatement</b>, désactive <b>M'avertir lors de l'exécution</b> → <b>Suivant</b> → choisis <b>ONI Santé</b>.</li>`;
+  return `<details class="autoguide">
+      <summary>Synchro automatique · 2 min, une seule fois</summary>
+      <p class="hint">Sans rien toucher, tes données arrivent quand tu branches ton téléphone et quand tu arrêtes ton réveil. Aucune notification.</p>
+      <ol>
+        ${step('Chargeur', '<b>Chargeur</b> → <b>Est connecté</b>')}
+        ${step('Réveil', '<b>Alarme</b> → <b>Est arrêtée</b> → <b>Toute alarme</b>')}
+      </ol>
+      <p class="hint">Pas de réveil ? La première suffit.</p>
+      <a class="btn ghost" href="shortcuts://">Ouvrir Raccourcis</a>
+    </details>`;
+}
+
+// Bloc « App Santé » du profil (iPhone, via le raccourci ONI Santé).
+function healthBlock(env) {
+  if (!cloud.enabled || !cloud.user || health.status === 'unavailable') return '';
+  let body;
+  if (!env.ios) {
+    body = '<p class="hint">Sur iPhone, tes pas, ton sommeil, ton poids, tes calories et ton eau peuvent se remplir tout seuls depuis l\'app Santé.</p>';
+  } else if (health.status === 'on' && healthConnectedHere()) {
+    const stale = !health.lastAt || Date.now() - health.lastAt.getTime() > 26 * 3600000;
+    body = `<p class="hint ${stale ? 'warn' : 'ok'}">${esc(sinceLabel(health.lastAt))}</p>
+      ${stale ? '<p class="hint">Rien reçu depuis plus d’un jour : appuie sur Synchroniser et vérifie tes automatisations.</p>' : ''}
+      <div class="grid2">
+        <button type="button" class="btn ghost" data-act="health-sync">Synchroniser</button>
+        <button type="button" class="btn ghost" data-act="health-disconnect">Déconnecter</button>
+      </div>
+      ${autoGuide()}`;
+  } else {
+    const install = HEALTH_SHORTCUT_URL
+      ? `<a class="btn ghost" href="${esc(HEALTH_SHORTCUT_URL)}">1. Installer le raccourci ONI Santé</a>`
+      : '<p class="hint">1. Installe le raccourci « ONI Santé » (lien bientôt disponible).</p>';
+    body = `<p class="hint">Tes pas, ton sommeil, ton poids, tes calories et ton eau se remplissent tout seuls depuis l'app Santé.</p>
+      ${install}
+      <button type="button" class="btn" data-act="health-connect">2. Connecter l'app Santé</button>
+      ${health.status === 'on' ? '<p class="hint">Santé est déjà connecté sur un autre téléphone : le connecter ici coupera l\'autre.</p>' : ''}`;
+  }
+  return `<section class="card account">
+      <div class="sec-h"><h2>App Santé</h2>${health.status === 'on' && healthConnectedHere() && env.ios ? '<span class="tag ok">Connectée</span>' : ''}</div>
+      ${body}
+    </section>`;
+}
+
+// Bloc « Rappel du soir » du profil.
+const REMINDER_TIMES = ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30', '22:00', '22:30'];
+
+function reminderBlock(env) {
+  if (!cloud.enabled) return '';
+  const r = getState().reminder;
+  const perm = pushPermission();
+  let body;
+  if (!cloud.user) {
+    body = '<p class="hint">Connecte-toi avec Google pour recevoir les rappels.</p>';
+  } else if (env.iosHint) {
+    body = '<p class="hint">Sur iPhone, installe d\'abord l\'app sur l\'écran d\'accueil (Partager puis « Sur l’écran d’accueil »), puis active le rappel depuis l\'app installée.</p>';
+  } else if (perm === 'unsupported') {
+    body = '<p class="hint">Ce navigateur ne gère pas les notifications.</p>';
+  } else if (perm === 'denied') {
+    body = '<p class="hint">Les notifications sont bloquées pour ONI Habits. Autorise-les dans les réglages du téléphone, puis reviens ici.</p>';
+  } else {
+    const on = r.on && perm === 'granted';
+    body = `<button type="button" class="item toggle" role="switch" aria-checked="${on}" data-act="reminder-toggle">
+        <span class="lbl"><span class="t">Me rappeler si ma journée n'est pas complète</span></span>
+        <span></span>
+        <span class="switch${on ? ' on' : ''}" aria-hidden="true"><i></i></span>
+      </button>
+      ${on ? `<div class="reminder-row">
+        <label class="lab" for="reminder-time">À</label>
+        <select id="reminder-time" class="input" data-input="reminder-time">
+          ${REMINDER_TIMES.map((t) => `<option value="${t}"${t === r.time ? ' selected' : ''}>${t.replace(':', ' h ')}</option>`).join('')}
+        </select>
+        <button type="button" class="btn ghost" data-act="reminder-test">Tester</button>
+      </div>` : ''}`;
+  }
+  return `<section class="card account">
+      <div class="sec-h"><h2>Rappel du soir</h2></div>
+      ${body}
+    </section>`;
+}
+
 // ---------- Connexion ----------
 
 export function accountView(ui) {
@@ -62,7 +160,18 @@ export function accountView(ui) {
 // Connexion Google uniquement. Le compte est créé à la première connexion :
 // « s'inscrire » et « se connecter » sont le même geste.
 function loginBlock(ui) {
-  return `<button type="button" class="btn google" data-act="login-google"${ui.busy ? ' disabled' : ''}>${GOOGLE_G} Continuer avec Google</button>`;
+  return `<button type="button" class="btn google" data-act="login-google"${ui.busy ? ' disabled' : ''}>${GOOGLE_G} Continuer avec Google</button>
+    ${cloud.authError ? `<p class="hint center">La connexion n'a pas abouti, réessaie.</p>` : ''}`;
+}
+
+// Page Google ouverte dans Safari depuis l'app installée (iPhone) : la connexion est
+// transmise à l'app, il suffit d'y revenir.
+export function handoffView() {
+  return `<main class="main onboarding">
+    <div class="ob-logo">${logo(64)}<span class="ob-sub">HABITS</span></div>
+    <p class="lead">Connexion réussie.</p>
+    <p class="hint center ok">Ferme cette page et reviens dans l'app ONI Habits : ton compte s'y connecte tout seul.</p>
+  </main>`;
 }
 
 const ZONES = ['Épaule', 'Coude', 'Poignet', 'Dos', 'Hanche', 'Genou', 'Cheville'];
@@ -156,25 +265,30 @@ function targetFields(t) {
 
 // ---------- Jour ----------
 
-export function dayView(key) {
+// Pastille de niveau : un petit anneau qui se remplit vers le niveau suivant.
+function levelBadge(lv) {
+  const c = 2 * Math.PI * 15;
+  return `<a class="lvl" href="#/profil" aria-label="Niveau ${lv.level}, voir mon profil">
+    <svg viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="15" class="trk"/>
+      <circle cx="19" cy="19" r="15" class="arc" stroke-dasharray="${(lv.pct * c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 19 19)"/></svg>
+    <b>${lv.level}</b>
+  </a>`;
+}
+
+const PERIODS = [7, 14, 30];
+
+export function dayView(key, ui = {}) {
   const s = getState();
-  const t = s.targets;
   const date = parseYmd(key);
   const isToday = key === ymd(today());
   const sc = dayScore(key);
   const d = sc.day;
   const st = streaks();
-  const max = dayMax();
-  const pct = max ? Math.min(100, Math.round((sc.base / max) * 100)) : 0;
+  const lv = levelOf(totalXp());
   const title = isToday ? 'Aujourd’hui' : daysBetween(date, today()) === 1 ? 'Hier' : fmtShort(date);
   const canPrev = daysBetween(date, today()) < 7;
+  const period = PERIODS.includes(ui.period) ? ui.period : 7;
 
-  const stepsK = d.steps ? Math.floor(d.steps / 1000) : 0;
-  const stepsTargetK = Math.max(1, Math.round(t.steps / 1000));
-  const stepsSub = d.steps == null ? `Objectif ${fr(t.steps)} · +${frDec(XP.steps / stepsTargetK)} XP tous les 1 000`
-    : sc.checks.steps ? 'Objectif atteint' : `+${frDec(XP.steps / stepsTargetK)} XP tous les 1 000 · encore ${fr(t.steps - d.steps)}`;
-  const kcalSub = sc.checks.kcal ? `Dans ${fr(t.kcalMin)} – ${fr(t.kcalMax)}` : `Fourchette ${fr(t.kcalMin)} – ${fr(t.kcalMax)}`;
-  const waterLeft = Math.max(0, t.water - d.water);
   const formeSub = d.fatigue == null ? 'Fatigue, douleur'
     : d.pain ? `Douleur signalée${d.painZone ? ' · ' + d.painZone : ''}` : 'Aucune douleur signalée';
   const formeLabel = d.fatigue == null ? 'Forme' : `Forme · fatigue ${d.fatigue}/5`;
@@ -186,27 +300,32 @@ export function dayView(key) {
   for (let i = 0; i < ws.planned; i++) boxes.push(`<i class="${i < ws.done ? 'on' : ''}">${i < ws.done ? icon.check(12) : ''}</i>`);
 
   const habits = s.habits.filter((h) => h.rhythm === 'day' && habitActiveOn(h, key));
+  const quick = [
+    isOn('steps') ? '<button type="button" class="qpill" data-act="steps-add" data-arg="1000">+1 000 pas</button>' : '',
+    isOn('water') ? '<button type="button" class="qpill" data-act="water-add" data-arg="0.25">+0,25 L</button>' : '',
+    `<a class="qpill red" href="#/saisie/${key}">Saisir</a>`
+  ].join('');
 
   return `<header class="top">
       ${logo()}
-      <span class="pill red">${icon.flame()} Série ${st.current} j</span>
+      <span class="hdr-r">
+        ${levelBadge(lv)}
+        <span class="pill streak">${icon.flame()} ${st.current} j</span>
+      </span>
     </header>
     <main class="main">
-      <section class="card xpcard" aria-label="XP du jour">
-        <div class="dayhead">
-          <button type="button" class="iconbtn sm" data-act="day-prev" aria-label="Jour précédent"${canPrev ? '' : ' disabled'}>${icon.prev()}</button>
-          <h1 class="title">${esc(title)}</h1>
-          <button type="button" class="iconbtn sm" data-act="day-next" aria-label="Jour suivant"${isToday ? ' disabled' : ''}>${icon.next()}</button>
-        </div>
-        <div class="big">${sc.total}<small> / ${max} XP</small></div>
-        <div class="bar"><i style="width:${pct}%"></i></div>
-      </section>
+      <div class="dayhead">
+        <button type="button" class="iconbtn" data-act="day-prev" aria-label="Jour précédent"${canPrev ? '' : ' disabled'}>${icon.prev()}</button>
+        <div class="head-txt"><div class="kicker">${esc(fmtLong(date))}</div><h1 class="title">${esc(title)}</h1></div>
+        <button type="button" class="iconbtn" data-act="day-next" aria-label="Jour suivant"${isToday ? ' disabled' : ''}>${icon.next()}</button>
+      </div>
 
-      <div class="list">
+      ${hero(key)}
+      <div class="quick-row">${quick}</div>
+
+      <div class="sec-h"><h2>Ma journée</h2></div>
+      <div class="list noxp">
         ${isOn('mobility') ? checkRow({ act: 'toggle-mobility', checked: d.mobility, label: 'Souplesse du matin', sub: d.mobility ? 'Faite' : 'Quelques minutes au réveil', xp: xpOf('mobility') }) : ''}
-        ${isOn('steps') ? actItem({ href: `#/saisie/${key}`, checked: sc.checks.steps, partial: sc.parts.steps > 0, label: d.steps == null ? 'Pas' : `Pas · ${fr(d.steps)}`, extra: segs(Math.min(10, stepsTargetK), Math.min(10, Math.round(stepsK * Math.min(10, stepsTargetK) / stepsTargetK))), action: '<button type="button" class="quick" data-act="steps-add" data-arg="1000" aria-label="Ajouter 1 000 pas">+1 000</button>', xp: sc.parts.steps > 0 ? `+${sc.parts.steps}` : XP.steps, on: sc.parts.steps > 0 }) : ''}
-        ${isOn('kcal') ? linkItem({ href: `#/saisie/${key}`, checked: sc.checks.kcal, label: d.kcal == null ? 'Calories' : `Calories · ${fr(d.kcal)} kcal`, sub: kcalSub, xp: xpOf('kcal') }) : ''}
-        ${isOn('water') ? actItem({ href: `#/saisie/${key}`, checked: sc.checks.water, partial: d.water > 0, label: `Eau · ${frDec(d.water, 2)} / ${frDec(t.water, 2)} L`, action: '<button type="button" class="quick" data-act="water-add" data-arg="0.25" aria-label="Ajouter un verre de 0,25 L">+0,25</button>', xp: xpOf('water'), on: sc.checks.water }) : ''}
         ${isOn('sleep') ? `<div class="item static stack">
           <span class="box${sc.checks.sleep ? ' on' : ''}">${sc.checks.sleep ? icon.check() : ''}</span>
           <span class="lbl"><span class="t">Sommeil cette nuit</span></span>
@@ -217,19 +336,58 @@ export function dayView(key) {
             <button type="button" class="${d.session === 'done' ? 'on' : ''}" aria-pressed="${d.session === 'done'}" data-act="session" data-arg="done">Faite</button>
             <button type="button" class="${d.session === 'rest' ? 'on' : ''}" aria-pressed="${d.session === 'rest'}" data-act="session" data-arg="rest">Repos</button>
           </span>`, xp: xpOf('session'), on: sc.checks.session }) : ''}
-        ${isOn('checkin') ? linkItem({ href: `#/saisie/${key}`, checked: sc.checks.checkin, label: formeLabel, sub: formeSub, xp: xpOf('checkin') }) : ''}
+        ${isOn('checkin') ? linkItem({ href: `#/forme/${key}`, checked: sc.checks.checkin, label: formeLabel, sub: formeSub, xp: xpOf('checkin') }) : ''}
         ${habits.map((h) => checkRow({ act: 'toggle-habit', arg: h.id, checked: !!d.habits[h.id], label: h.name, sub: 'Habitude perso', xp: d.habits[h.id] ? `+${XP.habit}` : XP.habit })).join('')}
       </div>
 
       ${isOn('session') ? `<a class="weekstrip" href="#/semaine/${wKey}">
         <span class="k">Semaine<br><b>${ws.done} / ${ws.planned} séances</b></span>
         <span class="boxes">${boxes.join('')}</span>
-        <span class="go">Semaine →</span>
+        <span class="go">${icon.next()}</span>
       </a>` : ''}
 
-      <a class="btn" href="#/saisie/${key}">Saisir mes données</a>
+      <div class="sec-h trend-h"><h2>Tendances</h2>
+        <span class="pseg" role="group" aria-label="Période">${PERIODS.map((p) =>
+          `<button type="button" class="${p === period ? 'on' : ''}" aria-pressed="${p === period}" data-act="period" data-arg="${p}">${p} j</button>`).join('')}</span>
+      </div>
+      ${stepsChart(key, period)}
+      ${summaryTiles(key, period)}
+      <a class="morelink" href="#/tendances/${key}">Toutes mes tendances ${icon.next()}</a>
     </main>
     ${nav('jour')}`;
+}
+
+// ---------- Tendances ----------
+
+export function tendancesView(key) {
+  const back = key === ymd(today()) ? '#/jour' : `#/jour/${key}`;
+  return `${pageHead({ back, kicker: esc(fmtLong(parseYmd(key))), title: 'Mes tendances' })}
+    <main class="main">
+      ${allTrends(key)}
+      <p class="hint center">Une donnée manquante n’est jamais comptée comme zéro.</p>
+    </main>
+    ${nav('jour')}`;
+}
+
+// ---------- Forme (page courte) ----------
+
+export function formeView(key) {
+  const d = getDay(key);
+  const back = key === ymd(today()) ? '#/jour' : `#/jour/${key}`;
+  const zones = ZONES.map((z) => `<button type="button" class="chip${d.painZone === z ? ' on' : ''}" aria-pressed="${d.painZone === z}" data-act="zone" data-arg="${z}">${z}</button>`).join('');
+  return `${pageHead({ back, kicker: esc(fmtLong(parseYmd(key))), title: 'Ma forme' })}
+    <main class="main">
+      <section class="card sec">
+        <span class="lab">Fatigue <span class="muted">· 1 en pleine forme, 5 épuisé</span></span>
+        ${segmented('Fatigue', [1, 2, 3, 4, 5], d.fatigue, 'fatigue')}
+      </section>
+      <section class="card sec">
+        <span class="lab">Une douleur aujourd'hui ?</span>
+        ${segmented('Douleur', [{ value: 'no', label: 'Non' }, { value: 'yes', label: 'Oui' }], d.pain === true ? 'yes' : d.pain === false ? 'no' : '', 'pain')}
+        ${d.pain ? `<span class="lab">Où ?</span><div class="chips">${zones}</div>` : ''}
+      </section>
+      <a class="btn" href="${back}">Valider</a>
+    </main>`;
 }
 
 // ---------- Saisie ----------
@@ -253,18 +411,18 @@ export function saisieView(key) {
       </section>` : ''}
 
       ${isOn('steps') ? `<section class="sec">
-        <div class="sec-h"><h2>Pas</h2><span class="tag${sc.parts.steps ? ' ok' : ''}">${xpPlus(sc.parts.steps)} XP</span></div>
+        <div class="sec-h"><h2>Pas${fromHealth(d.src, 'steps')}</h2><span class="tag${sc.parts.steps ? ' ok' : ''}">${xpPlus(sc.parts.steps)} XP</span></div>
         <div class="bigfield">
           <input id="steps" class="input big" inputmode="numeric" data-input="steps" value="${d.steps ?? ''}" placeholder="0" aria-label="Nombre de pas">
           <span class="unit">/ ${fr(t.steps)} pas</span>
         </div>
         ${segs(Math.min(10, stepsTargetK), Math.min(10, Math.round(stepsK * Math.min(10, stepsTargetK) / stepsTargetK)))}
         <button type="button" class="btn ghost" data-act="steps-add" data-arg="1000">+ 1 000 pas</button>
-        <p class="hint"><b>+${frDec(XP.steps / stepsTargetK)} XP tous les 1 000 pas</b>, jusqu'à ton objectif. Recopie le chiffre de l'app Santé ou de ta montre.</p>
+        <p class="hint"><b>+${frDec(XP.steps / stepsTargetK)} XP tous les 1 000 pas</b>, jusqu'à ton objectif. ${d.src && d.src.steps === 'sante' ? 'Rempli par l’app Santé.' : 'Recopie le chiffre de l’app Santé ou de ta montre.'}</p>
       </section>` : ''}
 
       ${isOn('kcal') ? `<section class="sec">
-        <div class="sec-h"><h2>Calories</h2><span class="tag${sc.checks.kcal ? ' ok' : ''}">${sc.checks.kcal ? `+${XP.kcal}` : '0'} XP</span></div>
+        <div class="sec-h"><h2>Calories${fromHealth(d.src, 'kcal')}</h2><span class="tag${sc.checks.kcal ? ' ok' : ''}">${sc.checks.kcal ? `+${XP.kcal}` : '0'} XP</span></div>
         <div class="bigfield${d.kcal != null && !sc.checks.kcal ? ' warn' : ''}">
           <input id="kcal" class="input big" inputmode="numeric" data-input="kcal" value="${d.kcal ?? ''}" placeholder="0" aria-label="Calories">
           <span class="unit">kcal</span>
@@ -273,7 +431,7 @@ export function saisieView(key) {
       </section>` : ''}
 
       ${isOn('water') ? `<section class="sec">
-        <div class="sec-h"><h2>Eau</h2><span class="tag${sc.checks.water ? ' ok' : ''}">${sc.checks.water ? `+${XP.water}` : '0'} XP</span></div>
+        <div class="sec-h"><h2>Eau${fromHealth(d.src, 'water')}</h2><span class="tag${sc.checks.water ? ' ok' : ''}">${sc.checks.water ? `+${XP.water}` : '0'} XP</span></div>
         <div class="waterline"><span class="big">${frDec(d.water, 2)}</span><span class="unit">/ ${frDec(t.water, 2)} L</span></div>
         <div class="grid3">
           <button type="button" class="btn ghost" data-act="water-add" data-arg="0.25">+ 0,25 L</button>
@@ -284,7 +442,7 @@ export function saisieView(key) {
       </section>` : ''}
 
       ${isOn('sleep') ? `<section class="sec">
-        <div class="sec-h"><h2>Sommeil cette nuit</h2><span class="tag${sc.checks.sleep ? ' ok' : ''}">${sc.checks.sleep ? `+${XP.sleep}` : '0'} XP</span></div>
+        <div class="sec-h"><h2>Sommeil cette nuit${fromHealth(d.src, 'sleep')}</h2><span class="tag${sc.checks.sleep ? ' ok' : ''}">${sc.checks.sleep ? `+${XP.sleep}` : '0'} XP</span></div>
         <div class="seg four" role="group" aria-label="Heures de sommeil">${sleepButtons(d)}</div>
       </section>` : ''}
 
@@ -322,17 +480,18 @@ export function weekView(wKey) {
   const doneDays = sessionsOfWeek(wKey);
   const all = ws.planned > 0 && ws.done >= ws.planned;
 
-  const sessionRows = [];
-  for (let i = 0; i < ws.planned; i++) {
-    const dk = doneDays[i];
-    sessionRows.push(checkRow({
-      act: 'session-box', arg: String(i), checked: !!dk,
-      label: `Séance ${i + 1}`,
-      sub: dk ? `Faite ${fmtShort(parseYmd(dk))}` : 'À cocher une fois faite',
-      highlight: !dk && i === doneDays.length && isCurrent
-    }));
-  }
-  const extraSessions = Math.max(0, doneDays.length - ws.planned);
+  const todayKey = ymd(today());
+  const L = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+  const dayPick = L.map((letter, i) => {
+    const k = ymd(addDays(monday, i));
+    const on = doneDays.includes(k);
+    const future = k > todayKey;
+    return `<button type="button" class="dp${on ? ' on' : ''}${k === todayKey ? ' today' : ''}" data-act="session-day" data-arg="${k}" aria-pressed="${on}" aria-label="${esc(fmtShort(parseYmd(k)))}${on ? ', séance faite' : ''}"${future ? ' disabled' : ''}>
+      <span>${letter}</span><b>${parseYmd(k).getDate()}</b><i>${on ? icon.check(12) : ''}</i>
+    </button>`;
+  }).join('');
+  const slots = [];
+  for (let i = 0; i < Math.max(ws.planned, doneDays.length); i++) slots.push(`<i class="${i < doneDays.length ? 'on' : ''}"></i>`);
 
   const prev = previousWeight(wKey);
   let delta = 'Une fois par semaine, à jeun au réveil';
@@ -358,12 +517,14 @@ export function weekView(wKey) {
         <div class="sec-h"><h2>Séances</h2><span class="tag${all ? ' ok' : ''}">${all ? `+${XP.allSessions} XP gagnés` : `+${XP.allSessions} XP si toutes faites`}</span></div>
         <span class="lab">Combien de séances cette semaine ?</span>
         ${segmented('Séances prévues', [1, 2, 3, 4, 5, 6, 7], ws.planned, 'planned')}
-        <div class="list">${sessionRows.join('')}</div>
-        <p class="hint">${ws.done} / ${ws.planned} faites${extraSessions ? ` · ${extraSessions} en plus du plan` : ''}. Une case cochée ici coche la séance du jour.</p>
+        <span class="lab">Quels jours as-tu fait ta séance ?</span>
+        <div class="daypick" role="group" aria-label="Jours de séance">${dayPick}</div>
+        <div class="sesscount"><span class="slots">${slots.join('')}</span><b>${doneDays.length} / ${ws.planned}</b> faites${doneDays.length > ws.planned ? ` · ${doneDays.length - ws.planned} en plus` : ''}</div>
+        <p class="hint">Touche le jour de ta séance, même plus tard dans la semaine. Touche encore pour l'enlever.</p>
       </section>` : ''}
 
       ${isOn('weight') ? `<section class="sec">
-        <div class="sec-h"><h2>Pesée de la semaine</h2><span class="tag${w.weight != null ? ' ok' : ''}">${w.weight != null ? `+${XP.weight}` : XP.weight} XP</span></div>
+        <div class="sec-h"><h2>Pesée de la semaine${fromHealth(w.src, 'weight')}</h2><span class="tag${w.weight != null ? ' ok' : ''}">${w.weight != null ? `+${XP.weight}` : XP.weight} XP</span></div>
         <div class="grid2 mid">
           <div class="bigfield"><input class="input big" inputmode="decimal" data-input="weight" value="${w.weight != null ? frDec(w.weight) : ''}" placeholder="—" aria-label="Poids à jeun en kg"><span class="unit">kg</span></div>
           <p class="hint">${esc(delta)}</p>
@@ -538,41 +699,14 @@ function calendar() {
   return { html: rows.join(''), pct, counted };
 }
 
-function weightChart() {
-  const s = getState();
-  const pts = Object.keys(s.weeks).sort().filter((k) => s.weeks[k].weight != null).slice(-10)
-    .map((k) => ({ k, v: s.weeks[k].weight }));
-  if (pts.length < 2) return '';
-  const vals = pts.map((p) => p.v);
-  let min = Math.min(...vals); let max = Math.max(...vals);
-  if (max - min < 1) { max += 0.5; min -= 0.5; }
-  const W = 340; const H = 80; const P = 12;
-  const x = (i) => P + (i * (W - 2 * P)) / (pts.length - 1);
-  const y = (v) => P + ((max - v) * (H - 2 * P)) / (max - min);
-  const line = pts.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
-  const first = pts[0]; const last = pts[pts.length - 1];
-  return `<section class="sec">
-      <div class="sec-h"><h2>Pesée hebdo</h2><span class="tag">${frDec(first.v)} → ${frDec(last.v)} kg</span></div>
-      <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Poids des dernières semaines, de ${frDec(first.v)} à ${frDec(last.v)} kg">
-        <polyline points="${line}" class="ln"/>
-        ${pts.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${i === pts.length - 1 ? 4.5 : 3}" class="${i === pts.length - 1 ? 'last' : ''}"/>`).join('')}
-      </svg>
-    </section>`;
-}
-
 export function profileView(env) {
   const s = getState();
   const p = s.profile || { name: '' };
   const initials = (p.name || 'ONI').split(/\s+/).map((x) => x.charAt(0)).join('').slice(0, 2).toUpperCase();
   const xp = totalXp();
-  const r = rankOf(xp);
+  const lv = levelOf(xp);
   const st = streaks();
   const cal = calendar();
-  const rankSegs = RANKS.map((rk, i) => {
-    if (i < r.index) return '<i class="on"></i>';
-    if (i === r.index) return `<i style="background:linear-gradient(90deg,var(--red) ${Math.round(r.pct * 100)}%,var(--track) ${Math.round(r.pct * 100)}%)"></i>`;
-    return '<i></i>';
-  }).join('');
 
   return `<header class="top profile">
       <span class="avatar">${esc(initials)}</span>
@@ -581,12 +715,11 @@ export function profileView(env) {
     <main class="main">
       <section class="card rankcard">
         <div class="xprow">
-          <div><div class="kicker">Rang ${r.index + 1} sur ${RANKS.length}</div><div class="rankname">${esc(r.rank.name)}</div></div>
+          <div><div class="kicker">Mon niveau</div><div class="rankname">Niveau ${lv.level}</div></div>
           <div class="big">${fr(xp)}<small> XP</small></div>
         </div>
-        <div class="ranksegs">${rankSegs}</div>
-        <div class="ranklabels">${RANKS.map((rk, i) => `<span class="${i === r.index ? 'on' : ''}">${esc(rk.name)}</span>`).join('')}</div>
-        <p class="hint">${r.next ? `${fr(r.toNext)} XP avant ${esc(r.next.name)}` : 'Tu as atteint le dernier rang.'}</p>
+        <div class="bar"><i style="width:${Math.round(lv.pct * 100)}%"></i></div>
+        <p class="hint lvlhint">${fr(lv.toNext)} XP avant le niveau ${lv.level + 1}</p>
       </section>
 
       <div class="stats">
@@ -602,8 +735,9 @@ export function profileView(env) {
         <div class="legend"><span><i class="c"></i>Complète</span><span><i class="p"></i>Partielle</span><span><i class="m"></i>Rien</span><span><i class="t"></i>Aujourd'hui</span></div>
       </section>
 
-      ${weightChart()}
       ${accountBlock()}
+      ${healthBlock(env)}
+      ${reminderBlock(env)}
 
       <section class="sec">
         <div class="menu">
@@ -614,7 +748,9 @@ export function profileView(env) {
           <button type="button" data-act="import">${icon.upload()} Importer une sauvegarde<span>›</span></button>
         </div>
         ${env.iosHint ? '<p class="hint card iosnote">Sur iPhone : touche <b>Partager</b> dans Safari puis <b>« Sur l’écran d’accueil »</b> pour installer ONI Habits.</p>' : ''}
-        <p class="hint">Tes données restent sur ce téléphone, rien n'est envoyé. Exporte-les de temps en temps pour les garder en sécurité.</p>
+        <p class="hint">${cloud.user
+          ? 'Tes données sont sur ce téléphone et sauvegardées sur ton compte.'
+          : 'Tes données restent sur ce téléphone. Connecte-toi ou exporte-les de temps en temps pour les garder en sécurité.'}</p>
         <input type="file" id="import-file" accept="application/json,.json" hidden>
       </section>
     </main>
