@@ -41,7 +41,10 @@ export function applyHealthRows(s, rows) {
       if (!weighIns[wk] || weighIns[wk].day < row.day) weighIns[wk] = row;
     }
     const d = { ...emptyDay(), ...(s.days[row.day] || {}) };
-    if (d.healthAt === row.updated_at) continue; // déjà appliquée : on garde une éventuelle correction
+    // Repère de la ligne déjà appliquée. Le suffixe « #bilan » fait relire une fois les lignes
+    // qu'une version d'avant le bilan avait rangées sans les macros ni l'énergie active.
+    const tag = `${row.updated_at}#bilan`;
+    if (d.healthAt === tag) continue; // déjà appliquée : on garde une éventuelle correction
     const src = { ...(d.src || {}) };
     let touched = false;
     for (const [col, field] of Object.entries(DAY_FIELDS)) {
@@ -56,7 +59,7 @@ export function applyHealthRows(s, rows) {
     }
     if (!touched) continue;
     d.src = src;
-    d.healthAt = row.updated_at;
+    d.healthAt = tag;
     s.days[row.day] = d;
     changed = true;
   }

@@ -1,6 +1,6 @@
 // Service worker ONI Habits : l'app marche hors ligne.
 // Pense à changer VERSION à chaque mise en ligne pour que les téléphones récupèrent la nouvelle version.
-const VERSION = 'oni-habits-v19';
+const VERSION = 'oni-habits-v20';
 const FONTS = 'oni-habits-fonts';
 const ASSETS = [
   './',
