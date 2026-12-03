@@ -13,7 +13,7 @@ Des textes avec une ligne par relevé : au format `début|fin|valeur|unité`, sa
 | `steps_debut`, `steps_fin`, `steps_valeur`, `steps_source` | Nombre de pas | aucun (relevés bruts, dédoublonnés par le serveur) |
 | `kcal` | Énergie alimentaire (calories mangées) | par jour |
 | `water` | Eau | par jour |
-| `sleep` | Analyse du sommeil | aucun (chaque phase) |
+| `sleep_debut`, `sleep_fin`, `sleep_valeur` | Analyse du sommeil | aucun (chaque morceau de nuit, sans boucle) |
 | `weight` | Poids | aucun (chaque pesée) |
 | `protein`, `carbs`, `fat` | Protéines, Glucides, Lipides totaux (appli de nutrition) | par jour |
 | `active_debut`, `active_fin`, `active_valeur`, `active_source` | Énergie active | aucun (relevés bruts des **3 derniers jours**, dédoublonnés par le serveur) |
