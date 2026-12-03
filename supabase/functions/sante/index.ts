@@ -18,7 +18,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 const MAX_BODY = 1024 * 1024; // octets (les pas bruts de 15 jours pèsent ~100 à 300 Ko)
 const MAX_ITEMS = 6000; // relevés par liste
-const VERSION = 'macros-2'; // renvoyée au raccourci : prouve quelle version tourne
+const VERSION = 'sommeil-1'; // renvoyée au raccourci : prouve quelle version tourne
 // Jours passés acceptés. Le raccourci demande « les 15 derniers jours », une fenêtre glissante :
 // son jour le plus ancien n'est reçu qu'en partie. On garde 14 jours (aujourd'hui compris, marge
 // d'un jour pour l'écart UTC / heure locale) : ce jour partiel est écarté au lieu d'écraser le bon total.
@@ -108,7 +108,7 @@ function readList(input) {
   if (input == null || input === '') return [];
   let rows;
   if (Array.isArray(input)) {
-    rows = input.map((r) => (r && typeof r === 'object' ? { ...r, raw: JSON.stringify(r) } : { value: r, raw: String(r) }));
+    rows = input.map((r) => (r && typeof r === 'object' ? { ...r, raw: r.raw || JSON.stringify(r) } : { value: r, raw: String(r) }));
   } else if (typeof input === 'string') {
     rows = input.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
       const [start, end, value, unit] = l.split('|').map((x) => (x || '').trim());
@@ -193,7 +193,29 @@ function sleepHours(list) {
     const spans = asleep[day] || inBed[day];
     out[day] = unionMs(spans) / 3600e3;
   }
-  return { out, ignored: bad.length, rows, bad };
+  // Liste coupée à MAX_ITEMS (des milliers de morceaux) : la nuit la plus ancienne est incomplète, on ne l'écrit pas.
+  let extra;
+  if (rows.length >= MAX_ITEMS) {
+    const oldest = Object.keys(out).sort()[0];
+    if (oldest) delete out[oldest];
+    extra = { coupee: true };
+  }
+  return { out, ignored: bad.length, rows, bad, extra };
+}
+
+// Sommeil en listes parallèles (sleep_debut, sleep_fin, sleep_valeur : une ligne par morceau de nuit).
+// Sans boucle dans le raccourci : instantané même avec les milliers de morceaux d'une appli comme Sleep Cycle.
+function parallelRows(body, prefix) {
+  const starts = lines(body[`${prefix}_debut`]);
+  const ends = lines(body[`${prefix}_fin`]);
+  const vals = lines(body[`${prefix}_valeur`]);
+  const n = Math.min(starts.length, ends.length, MAX_ITEMS);
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    if (!starts[i] && !ends[i]) continue;
+    rows.push({ start: starts[i], end: ends[i], value: vals[i] || '', raw: `${starts[i]}|${ends[i]}|${vals[i] || ''}` });
+  }
+  return rows;
 }
 
 // Durée totale couverte par des intervalles qui peuvent se chevaucher.
@@ -305,7 +327,7 @@ export function computeDays(body, today) {
     steps: body.steps_debut != null ? dedupBySource(body, 'steps') : dailySums(body.steps, (v) => v),
     kcal: dailySums(body.kcal, kcalOf),
     water: dailySums(body.water, litresOf),
-    sleep_h: sleepHours(body.sleep),
+    sleep_h: sleepHours(body.sleep_debut != null ? parallelRows(body, 'sleep') : body.sleep),
     weight: lastWeights(body.weight),
     protein: dailySums(body.protein, gramsOf),
     carbs: dailySums(body.carbs, gramsOf),

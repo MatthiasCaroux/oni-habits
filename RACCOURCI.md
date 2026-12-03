@@ -121,18 +121,26 @@ Duplique le bloc des calories (de **Rechercher** jusqu'à **Définir la variable
 | Glucides | `Glucides` |
 | Lipides totaux | `Lipides` |
 
-## 5. Le sommeil
+## 5. Le sommeil (sans boucle)
+
+Une appli comme **Sleep Cycle** découpe chaque nuit en centaines de morceaux (endormi, éveillé…) : une boucle « Répéter » mettrait des minutes et iOS arrêterait le raccourci. On fait donc comme pour les pas : trois listes prises d'un coup, le serveur assemble les nuits.
 
 1. **Rechercher des échantillons Santé** :
-   - **Type** : Analyse du sommeil
+   - **Type** : Sommeil (Analyse du sommeil)
    - **Date de début** est **dans les 15 derniers jours**
+   - **Trier par** : Date de début, **Plus récent d'abord**
    - **Regrouper par** : Aucun · **Limite** : désactivée
-2. **Répéter avec chaque élément**. Dans la boucle :
-   - **Formater la date** : **Élément répété → Date de début**, ISO 8601 avec l'heure
-   - **Formater la date** (une 2e fois) : **Élément répété → Date de fin**, ISO 8601 avec l'heure
-   - **Texte** : `[1re date formatée]|[2e date formatée]|[Élément répété → Valeur]|`
-     (pour choisir la 1re date formatée, touche **Sélectionner la variable** puis l'action correspondante)
-3. **Combiner le texte** (Nouvelles lignes) → **Définir la variable** `Sommeil`.
+2. Trois fois **Combiner le texte** (Nouvelles lignes) puis **Définir la variable** :
+
+   | Combiner (propriété de *Échantillons de Santé*) | Définir la variable |
+   |---|---|
+   | Date de début (ISO 8601 avec l'heure) | `SommeilDebut` |
+   | Date de fin (ISO 8601 avec l'heure) | `SommeilFin` |
+   | Échantillons de Santé (tels quels) | `SommeilValeur` |
+
+   Astuce : duplique les actions des pas, puis branche-les sur la recherche du sommeil.
+
+Dans le corps de la requête (étape 7), la clé `sleep` est remplacée par trois clés : `sleep_debut`, `sleep_fin`, `sleep_valeur`. L'ancien format (`sleep`, une ligne `début|fin|valeur|` par morceau) reste accepté.
 
 ## 6. Le poids
 
@@ -157,7 +165,9 @@ Duplique le bloc des calories (de **Rechercher** jusqu'à **Définir la variable
      | `steps_source` | PasSource |
      | `kcal` | Calories |
      | `water` | Eau |
-     | `sleep` | Sommeil |
+     | `sleep_debut` | SommeilDebut |
+     | `sleep_fin` | SommeilFin |
+     | `sleep_valeur` | SommeilValeur |
      | `weight` | Poids |
      | `protein` | Proteines |
      | `carbs` | Glucides |
