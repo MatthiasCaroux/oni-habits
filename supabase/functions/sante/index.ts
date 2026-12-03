@@ -18,7 +18,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 const MAX_BODY = 1024 * 1024; // octets (les pas bruts de 15 jours pèsent ~100 à 300 Ko)
 const MAX_ITEMS = 6000; // relevés par liste
-const VERSION = 'macros-1'; // renvoyée au raccourci : prouve quelle version tourne
+const VERSION = 'macros-2'; // renvoyée au raccourci : prouve quelle version tourne
 // Jours passés acceptés. Le raccourci demande « les 15 derniers jours », une fenêtre glissante :
 // son jour le plus ancien n'est reçu qu'en partie. On garde 14 jours (aujourd'hui compris, marge
 // d'un jour pour l'écart UTC / heure locale) : ce jour partiel est écarté au lieu d'écraser le bon total.
@@ -380,6 +380,9 @@ Deno.serve(async (req) => {
   await sb.from('health_tokens').update({ last_used_at: new Date().toISOString() }).eq('user_id', token.user_id);
 
   const { days, ignored, outOfRange, diag } = computeDays(body, new Date().toISOString().slice(0, 10));
+  // Journal de chaque envoi (Supabase > Edge Functions > sante > Logs) : lignes reçues par donnée,
+  // un exemple et la 1re ligne écartée. Sert à comprendre une donnée qui ne remonte pas chez un athlète.
+  console.log(`Envoi ${String(token.user_id).slice(0, 8)} : ${days.length} jours`, JSON.stringify(diag));
   if (!days.length) console.warn('Aucun jour rangé', JSON.stringify(diag));
   if (days.length) {
     const { error } = await sb.rpc('health_ingest', { p_user: token.user_id, p_days: days });
