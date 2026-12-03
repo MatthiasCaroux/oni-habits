@@ -9,14 +9,14 @@
 
 import { daysBetween, mondayOf, parseYmd, pad, today, weekKey, ymd } from './dates.js';
 import { getDay, getState, isOn } from './store.js';
-import { sessionsOfWeek } from './xp.js';
+import { MACRO_NEAR, sessionsOfWeek } from './xp.js';
 import { SLEEP_TARGET } from './stats.js';
 import { cloud } from './cloud.js';
 import { health } from './sante.js';
 import { esc, fr, frDec, icon } from './ui.js';
 
 const WEEKDAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
-const NEAR = 0.05; // glucides et lipides : ± 5 % de la cible = dans le vert
+const NEAR = MACRO_NEAR; // glucides et lipides : ± 5 % de la cible = dans le vert (et +20 XP si les 3 le sont)
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const signed = (n, txt) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${txt}`;

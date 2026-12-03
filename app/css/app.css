@@ -806,3 +806,41 @@ html[data-slide="back"]::view-transition-new(root) { animation-name: vt-in-left;
 .bilanlink .sc.ok { color: var(--ok); }
 .bilanlink .sc.warn { color: var(--warn); }
 .bilanlink .sc.bad { color: var(--red-text); }
+
+/* ---------- Carte App Santé : étape 0 (réglages iPhone) ---------- */
+.iossetup { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--warn); border-radius: var(--rs); background: rgba(242, 179, 61, .06); }
+.iossetup.done { border-color: var(--track); background: transparent; }
+.iossetup .lab { margin: 0; color: var(--warn); }
+.iossetup.done .lab { color: var(--ok); }
+.iossetup ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.iossetup ol b { color: var(--fg); }
+
+/* =====================================================================
+   Social : classement des athlètes
+   ===================================================================== */
+.athhead { display: grid; grid-template-columns: minmax(0, 1fr) 54px 84px; gap: 8px; padding: 0 12px; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.athhead span:not(:first-child) { text-align: right; }
+.athlist { display: flex; flex-direction: column; gap: 6px; }
+.ath {
+  display: grid; grid-template-columns: 22px 38px minmax(0, 1fr) 46px 84px; gap: 8px; align-items: center;
+  padding: 9px 12px; background: var(--surface); border: 1px solid var(--track); border-radius: var(--rs);
+  color: var(--fg); text-decoration: none;
+}
+.ath:active { background: var(--surface-2); }
+.ath.me { border-color: var(--red); }
+.ath .rk { font-family: var(--numeral); font-size: 20px; color: var(--muted); text-align: center; }
+.ath:nth-child(-n+3) .rk { color: var(--red-text); }
+.ath .av { width: 38px; height: 38px; border-radius: 999px; display: flex; align-items: center; justify-content: center; background: var(--surface-2); border: 1px solid var(--line-strong); font-size: 12px; font-weight: 800; }
+.ath .who { display: flex; flex-direction: column; min-width: 0; }
+.ath .who b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ath .who em { font-style: normal; font-weight: 600; color: var(--red-text); font-size: 12px; }
+.ath .who small { font-size: 11px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+.ath .fl { display: inline-flex; align-items: center; gap: 2px; color: var(--warn); }
+.ath .sc { font-family: var(--numeral); font-size: 22px; text-align: right; color: var(--muted); }
+.ath .sc.ok { color: var(--ok); }
+.ath .sc.warn { color: var(--warn); }
+.ath .sc.bad { color: var(--red-text); }
+.ath .xpv { font-family: var(--numeral); font-size: 22px; text-align: right; white-space: nowrap; }
+.ath .xpv small { font-family: var(--body); font-size: 10px; font-weight: 700; color: var(--muted); }
+.athstats .tile2 b { font-size: 26px; }
+.seg button[data-act="social-tab"] { font-family: var(--body); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }

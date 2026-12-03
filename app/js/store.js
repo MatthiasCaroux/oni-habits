@@ -43,7 +43,7 @@ export const ROUTINES = [
   { id: 'steps', rhythm: 'day', name: 'Pas', xp: '+20 XP' },
   { id: 'kcal', rhythm: 'day', name: 'Calories', xp: '+20 XP' },
   { id: 'water', rhythm: 'day', name: 'Eau', xp: '+10 XP' },
-  { id: 'macros', rhythm: 'day', name: 'Macros (protéines, glucides, lipides)', xp: 'Sans XP' },
+  { id: 'macros', rhythm: 'day', name: 'Macros (protéines, glucides, lipides)', xp: '+20 XP' },
   { id: 'sleep', rhythm: 'day', name: 'Sommeil', xp: '+10 XP' },
   { id: 'session', rhythm: 'day', name: 'Séances', xp: '+40 XP' },
   { id: 'checkin', rhythm: 'day', name: 'Forme (fatigue, douleur)', xp: '+10 XP' },

@@ -7,7 +7,7 @@ L'app de routine des athlètes ONI Coaching, installable sur iPhone et Android (
 - **Bilan du jour** (« Daily Lock In », demandé par le coach) : score /100 selon l'écart à chaque objectif (pas, sommeil, calories, protéines, glucides, lipides, eau), énergie active, séance ou repos. Accès depuis l'accueil ou en touchant la notification du soir ; bouton **Partager en story** (image 1080 × 1920).
 - **Semaine** : nombre de séances et cases, pesée, retours vidéo (case), bilan de la semaine avec le coach (case), retour rehab (case optionnelle).
 - **Mois** : payer le coach (rappel sans XP).
-- **Social** : « Prochainement ».
+- **Social** : classement des athlètes connectés (niveau ou XP de la semaine), série, score du jour ; toucher un athlète ouvre son Daily Lock In. Table `social_profiles` (`supabase/social.sql`).
 - **Profil** : rang, séries, calendrier, courbe de pesée, objectifs, export / import des données.
 
 Pas de serveur ni de base de données : tout est enregistré dans le téléphone (`localStorage`).
@@ -58,10 +58,12 @@ Autres options qui marchent pareil : Cloudflare Pages, Vercel, GitHub Pages, ou 
 | Séance ou repos | 40 | Rehab (optionnel) | 0 |
 | Sommeil (tranche choisie) | 10 | | |
 | Forme (fatigue renseignée) | 10 | | |
+| Macros (les 3 bonnes) | 20 | | |
 | Journée complète | 10 | | |
-| **Max** (tout activé) | **130** | **Max** | **110** |
+| **Max** (tout activé) | **150** | **Max** | **110** |
 
 Habitude perso cochée : +5. Payer le coach : 0.
+Macros : protéines atteintes, glucides et lipides à ± 5 % de leur cible (seules les macros qui ont une cible comptent). Elles ne comptent pas pour la journée complète ni pour la série.
 Rangs : Kōhai 0 · Senpai 1 500 · Samouraï 5 000 · Shōgun 12 000 · Oni 25 000.
 Série : jours complets d'affilée, un joker par semaine.
 
@@ -75,6 +77,7 @@ css/app.css           styles (DA du site ONI)
 js/app.js             routes, actions, champs
 js/views.js           les écrans
 js/bilan.js           bilan du jour et image pour la story
+js/social.js          onglet Social : publication de mon profil, classement
 js/xp.js              barème, séries, rangs
 js/store.js           données locales, export / import
 js/dates.js           dates et semaines

@@ -7,13 +7,14 @@ import {
 } from './store.js';
 import { connectHealth, disconnectHealth, syncHealth } from './sante.js';
 import { bilanView, prepareStory, shareStory } from './bilan.js';
+import { loadSocial } from './social.js';
 import { sessionsOfWeek, plannedSessions } from './xp.js';
 import { num, toast } from './ui.js';
 import {
   accountFirstName, cloud, enablePush, initCloud, onCloudChange, pushPermission, signInGoogle, signOut, syncNow, testPush
 } from './cloud.js';
 import {
-  accountView, dayView, formeView, habitsView, tendancesView, handoffView, monthView, onboardingView, profileView, saisieView, socialView, targetsView, weekView
+  accountView, athleteView, dayView, formeView, habitsView, tendancesView, handoffView, monthView, onboardingView, profileView, saisieView, socialView, targetsView, weekView
 } from './views.js';
 
 const root = document.getElementById('app');
@@ -32,6 +33,7 @@ function route() {
     case 'semaine': return { name, week: arg && /^\d{4}-\d{2}-\d{2}$/.test(arg) ? weekKey(parseYmd(arg)) : weekKey(today()) };
     case 'mois': return { name, month: arg && /^\d{4}-\d{2}$/.test(arg) ? arg : monthKey(today()) };
     case 'communaute': case 'profil': case 'habitudes': case 'objectifs': case 'compte': return { name };
+    case 'athlete': return /^[0-9a-f-]{36}$/i.test(arg || '') ? { name, id: arg } : { name: 'communaute' };
     default: return { name: 'jour', day: validDay(arg) || todayKey };
   }
 }
@@ -72,7 +74,8 @@ function render() {
       case 'bilan': html = bilanView(r.day); break;
       case 'semaine': html = weekView(r.week); break;
       case 'mois': html = monthView(r.month); break;
-      case 'communaute': html = socialView(); break;
+      case 'communaute': html = socialView(ui); break;
+      case 'athlete': html = athleteView(r.id); break;
       case 'profil': html = profileView({ canInstall: !!installPrompt, iosHint: isIos() && !isStandalone(), ios: isIos() }); break;
       case 'habitudes': html = habitsView(ui); break;
       case 'objectifs': html = targetsView(); break;
@@ -88,6 +91,8 @@ function render() {
   root._lastRoute = location.hash;
   // Image de la story préparée d'avance : sur iPhone, le partage doit partir dès le toucher.
   if (r.name === 'bilan' && s.profile) prepareStory(r.day).catch(() => {});
+  // Social : la liste se relit à l'ouverture (au plus une fois par minute).
+  if ((r.name === 'communaute' || r.name === 'athlete') && s.profile) loadSocial().catch(() => {});
   if (focused) {
     const el = root.querySelector(`[data-input="${focused}"]`);
     if (el && el.dataset.live) { el.focus(); const v = el.value; el.setSelectionRange && el.setSelectionRange(v.length, v.length); }
@@ -141,7 +146,7 @@ subscribe(scheduleRender);
 // elles arrivent par la droite et repartent par la gauche. Même page à une autre date :
 // glissement vers le passé ou le futur.
 const TABS = ['jour', 'semaine', 'mois', 'communaute', 'profil'];
-const DETAIL = { saisie: 'jour', forme: 'jour', tendances: 'jour', bilan: 'jour', habitudes: 'profil', objectifs: 'profil', compte: 'profil' };
+const DETAIL = { saisie: 'jour', forme: 'jour', tendances: 'jour', bilan: 'jour', athlete: 'communaute', habitudes: 'profil', objectifs: 'profil', compte: 'profil' };
 let shownRoute = route();
 let currentSlide = null;
 
@@ -309,6 +314,8 @@ const actions = {
   },
   'skip-account'() { ui.skipAccount = true; render(); },
   period(arg) { ui.period = Number(arg); render(); },
+  'social-tab'(arg) { ui.socialTab = arg === 'semaine' ? 'semaine' : 'niveau'; render(); },
+  'social-refresh'() { loadSocial(true).catch(() => {}); },
 
   async 'reminder-toggle'() {
     const r = getState().reminder;
@@ -338,7 +345,9 @@ const actions = {
   },
   'sync-now'() { syncNow(); },
 
+  'health-setup'() { update((s) => { s.healthSetupOk = !s.healthSetupOk; }); },
   async 'health-connect'() {
+    if (!getState().healthSetupOk) { toast('Fais d’abord l’étape 0'); return; }
     try { await connectHealth(); } catch (e) { console.warn('Santé', e); toast('Connexion à Santé impossible, réessaie'); }
   },
   async 'health-sync'() {

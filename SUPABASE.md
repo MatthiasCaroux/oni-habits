@@ -97,6 +97,12 @@ Pour un projet déjà installé, trois gestes :
 
 Puis ajoute au raccourci les blocs **3 bis** et **4 bis** de `RACCOURCI.md`. Tant que ce n'est pas fait, l'app marche comme avant : les macros se saisissent à la main.
 
+## 9. L'onglet Social
+
+**SQL Editor** → **New query** : colle tout `supabase/social.sql` → **Run**. Le tableau final doit afficher `social_profiles`.
+
+Chaque athlète connecté y publie son prénom, son niveau, son XP, son XP de la semaine, sa série et son bilan du jour ; tous les athlètes connectés voient toutes les lignes, personne ne peut modifier celle d'un autre. Tant que ce SQL n'est pas lancé, l'onglet affiche « Bientôt disponible ».
+
 ## 6. C'est fini
 
 Envoie-moi le **Project URL** et la clé **anon public** : je les mets dans `app/js/config.js`, je teste et je mets en ligne.

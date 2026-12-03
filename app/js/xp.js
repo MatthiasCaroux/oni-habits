@@ -4,7 +4,7 @@ import { addDays, mondayOf, parseYmd, today, weekKey, ymd, monthKey, parseMonth,
 import { getDay, getMonth, getState, getWeek, isOn } from './store.js';
 
 export const XP = {
-  mobility: 10, steps: 20, kcal: 20, water: 10, sleep: 10, session: 40, checkin: 10, fullDay: 10,
+  mobility: 10, steps: 20, kcal: 20, water: 10, sleep: 10, session: 40, checkin: 10, fullDay: 10, macros: 20,
   allSessions: 30, weight: 10, video: 20, review: 50, rehab: 0,
   habit: 5
 };
@@ -13,7 +13,26 @@ export const DAY_KEYS = ['mobility', 'steps', 'kcal', 'water', 'sleep', 'session
 
 export function dayMax() {
   const on = DAY_KEYS.filter(isOn);
-  return on.reduce((a, k) => a + XP[k], 0) + (on.length ? XP.fullDay : 0);
+  return on.reduce((a, k) => a + XP[k], 0) + (on.length ? XP.fullDay : 0) + (macrosCount() ? XP.macros : 0);
+}
+
+// Macros : +20 XP si toutes celles qui ont une cible sont bonnes, comme les lignes vertes du bilan :
+// protéines atteintes, glucides et lipides à ± 5 % de la cible.
+// Elles ne comptent pas pour la « journée complète » (ni pour la série) : tout le monde ne pèse pas ses repas.
+export const MACRO_NEAR = 0.05;
+const macroTargets = () => {
+  const t = getState().targets;
+  return isOn('macros') ? ['protein', 'carbs', 'fat'].filter((k) => t[k]) : [];
+};
+const macrosCount = () => macroTargets().length;
+export function macroOk(field, v, target) {
+  if (v == null || !target) return false;
+  return field === 'protein' ? v >= target : Math.abs(v - target) <= target * MACRO_NEAR;
+}
+function macrosDone(d) {
+  const t = getState().targets;
+  const keys = macroTargets();
+  return keys.length > 0 && keys.every((k) => macroOk(k, d[k], t[k]));
 }
 
 export function weekMax() {
@@ -60,7 +79,8 @@ export function dayScore(key) {
     water: d.water >= t.water,
     sleep: d.sleep != null,
     session: d.session === 'done' || d.session === 'rest',
-    checkin: d.fatigue != null
+    checkin: d.fatigue != null,
+    macros: macrosDone(d)
   };
   const earned = {
     mobility: checks.mobility ? XP.mobility : 0,
@@ -75,6 +95,7 @@ export function dayScore(key) {
   const parts = {};
   DAY_KEYS.forEach((k) => { parts[k] = isOn(k) ? earned[k] : 0; });
   const complete = on.length > 0 && on.every((k) => checks[k]);
+  parts.macros = checks.macros ? XP.macros : 0;
   const base = Object.values(parts).reduce((a, b) => a + b, 0) + (complete ? XP.fullDay : 0);
   const habits = s.habits.filter((h) => h.rhythm === 'day' && habitActiveOn(h, key));
   const habitXp = habits.filter((h) => d.habits[h.id]).length * XP.habit;

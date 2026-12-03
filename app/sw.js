@@ -18,6 +18,7 @@ const ASSETS = [
   './js/sante.js',
   './js/stats.js',
   './js/bilan.js',
+  './js/social.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/maskable-512.png',

@@ -5,9 +5,10 @@ import {
   monthKey, monthName, mondayOf, parseMonth, parseYmd, today, weekKey, weekRangeLabel, ymd
 } from './dates.js';
 import { ROUTINES, activeHabits, getDay, getMonth, getState, getWeek, isOn } from './store.js';
-import { SLEEP_BANDS, XP, dayMax, dayScore, habitActiveOn, levelOf, sessionsOfWeek, sleepBand, streaks, totalXp, weekMax, weekScore } from './xp.js';
+import { SLEEP_BANDS, XP, dayMax, dayScore, habitActiveOn, levelOf, sessionsOfWeek, sleepBand, streaks, totalXp, weekKeyOfToday, weekMax, weekScore } from './xp.js';
 import { allTrends, hero, stepsChart, summaryTiles } from './stats.js';
-import { bilanLink } from './bilan.js';
+import { bilanLink, lockInCard } from './bilan.js';
+import { findAthlete, ranking, safeCard, social, todayScore } from './social.js';
 import { checkRow, esc, fr, frDec, icon, logo, nav, segmented, segs } from './ui.js';
 import { accountFirstName, cloud, pushPermission } from './cloud.js';
 import { HEALTH_SHORTCUT_URL } from './config.js';
@@ -75,6 +76,20 @@ function autoGuide() {
     </details>`;
 }
 
+// Étape 0 : deux réglages iPhone que l'app ne peut pas faire à la place de l'athlète
+// (iOS ne laisse pas une app web ouvrir un écran précis des Réglages).
+function iosSetup(reminder) {
+  const ok = !!getState().healthSetupOk;
+  return `<div class="iossetup${ok && !reminder ? ' done' : ''}">
+      <span class="lab">0. Réglages iPhone · une seule fois</span>
+      <ol>
+        <li><b>Réglages → Apps → Raccourcis → Avancé</b> → active <b>Autoriser le partage de grandes quantités de données</b>. Sans ça, iOS bloque l'envoi des pas.</li>
+        <li><b>Réglages → ton nom → iCloud → iCloud Drive</b> activé : ta clé ONI y est rangée.</li>
+      </ol>
+      ${reminder ? '' : checkRow({ act: 'health-setup', checked: ok, label: 'C’est fait, les deux sont activés' })}
+    </div>`;
+}
+
 // Bloc « App Santé » du profil (iPhone, via le raccourci ONI Santé).
 function healthBlock(env) {
   if (!cloud.enabled || !cloud.user || health.status === 'unavailable') return '';
@@ -84,7 +99,8 @@ function healthBlock(env) {
   } else if (health.status === 'on' && healthConnectedHere()) {
     const stale = !health.lastAt || Date.now() - health.lastAt.getTime() > 26 * 3600000;
     body = `<p class="hint ${stale ? 'warn' : 'ok'}">${esc(sinceLabel(health.lastAt))}</p>
-      ${stale ? '<p class="hint">Rien reçu depuis plus d’un jour : appuie sur Synchroniser et vérifie tes automatisations.</p>' : ''}
+      ${stale ? '<p class="hint">Rien reçu depuis plus d’un jour : appuie sur Synchroniser et vérifie tes automatisations. Si le raccourci parle de données « non autorisées », c’est le réglage iPhone ci-dessous.</p>' : ''}
+      ${stale ? iosSetup(true) : ''}
       <div class="grid2">
         <button type="button" class="btn ghost" data-act="health-sync">Synchroniser</button>
         <button type="button" class="btn ghost" data-act="health-disconnect">Déconnecter</button>
@@ -94,9 +110,12 @@ function healthBlock(env) {
     const install = HEALTH_SHORTCUT_URL
       ? `<a class="btn ghost" href="${esc(HEALTH_SHORTCUT_URL)}">1. Installer le raccourci ONI Santé</a>`
       : '<p class="hint">1. Installe le raccourci « ONI Santé » (lien bientôt disponible).</p>';
-    body = `<p class="hint">Tes pas, ton sommeil, ton poids, tes calories et ton eau se remplissent tout seuls depuis l'app Santé.</p>
+    const ready = !!getState().healthSetupOk;
+    body = `<p class="hint">Tes pas, ton sommeil, ton poids, tes calories, tes macros et ton eau se remplissent tout seuls depuis l'app Santé.</p>
+      ${iosSetup(false)}
       ${install}
-      <button type="button" class="btn" data-act="health-connect">2. Connecter l'app Santé</button>
+      <button type="button" class="btn" data-act="health-connect"${ready ? '' : ' disabled'}>2. Connecter l'app Santé</button>
+      ${ready ? '' : '<p class="hint warn">Fais d’abord l’étape 0 et coche « C’est fait ».</p>'}
       ${health.status === 'on' ? '<p class="hint">Santé est déjà connecté sur un autre téléphone : le connecter ici coupera l\'autre.</p>' : ''}`;
   }
   return `<section class="card account">
@@ -442,12 +461,12 @@ export function saisieView(key) {
       </section>` : ''}
 
       ${isOn('macros') ? `<section class="sec">
-        <div class="sec-h"><h2>Macros${fromHealth({ macros: d.src && (d.src.protein || d.src.carbs || d.src.fat) }, 'macros')}</h2><span class="tag">Sans XP</span></div>
+        <div class="sec-h"><h2>Macros${fromHealth({ macros: d.src && (d.src.protein || d.src.carbs || d.src.fat) }, 'macros')}</h2><span class="tag${sc.checks.macros ? ' ok' : ''}">${sc.checks.macros ? `+${XP.macros}` : '0'} XP</span></div>
         <div class="grid3">${MACROS.map((m) => `<div>
           <label class="lab" for="m-${m.id}">${m.label}${t[m.id] ? `<span class="muted"> · ${fr(t[m.id])}</span>` : ''}</label>
           <div class="bigfield sm"><input id="m-${m.id}" class="input" inputmode="decimal" data-input="${m.id}" value="${d[m.id] != null ? frDec(d[m.id]) : ''}" placeholder="—" aria-label="${m.label} en grammes"><span class="unit">g</span></div>
         </div>`).join('')}</div>
-        <p class="hint">${d.src && (d.src.protein || d.src.carbs || d.src.fat) ? 'Rempli par l’app Santé (ton appli de nutrition).' : 'Recopie les totaux de ton appli de nutrition.'}${t.protein || t.carbs || t.fat ? '' : ' Fixe tes cibles dans Profil → Mes objectifs.'}</p>
+        <p class="hint"><b>+${XP.macros} XP si les 3 sont bonnes</b> : protéines atteintes, glucides et lipides à ± 5 %. ${d.src && (d.src.protein || d.src.carbs || d.src.fat) ? 'Rempli par l’app Santé (ton appli de nutrition).' : 'Recopie les totaux de ton appli de nutrition.'}${t.protein || t.carbs || t.fat ? '' : ' Fixe tes cibles dans Profil → Mes objectifs.'}</p>
       </section>` : ''}
 
       <section class="sec">
@@ -638,15 +657,70 @@ export function monthView(mKey) {
 
 // ---------- Social (prochainement) ----------
 
-export function socialView() {
-  return `${pageHead({ kicker: 'Ce que font les autres', title: 'Social' })}
-    <main class="main">
-      <section class="card soon">
+export function socialView(ui = {}) {
+  const head = pageHead({ kicker: 'Les athlètes ONI', title: 'Social' });
+  const wrap = (body) => `${head}<main class="main">${body}</main>${nav('communaute')}`;
+  if (!cloud.enabled || !cloud.user) {
+    return wrap(`<section class="card soon">
         <span class="soon-ic">${icon.people()}</span>
-        <span class="pill red">Prochainement</span>
-        <h2>Voir les autres athlètes ONI</h2>
-        <p>Bientôt, tu pourras suivre ce que font les autres et les encourager. Sans classement, sans comparaison : juste de la motivation.</p>
-      </section>
+        <h2>Connecte-toi pour voir les autres</h2>
+        <p>Niveaux, séries, classement de la semaine et bilans du jour des athlètes ONI.</p>
+        ${cloud.enabled ? `<button type="button" class="btn google" data-act="login-google">${GOOGLE_G} Continuer avec Google</button>` : ''}
+      </section>`);
+  }
+  if (social.status === 'off') {
+    return wrap(`<section class="card soon"><span class="soon-ic">${icon.people()}</span>
+        <h2>Bientôt disponible</h2><p>L'onglet Social n'est pas encore activé sur le serveur.</p></section>`);
+  }
+  const tab = ui.socialTab === 'semaine' ? 'semaine' : 'niveau';
+  const list = ranking(tab);
+  const me = cloud.user.id;
+  const rows = list.map((p, i) => {
+    const sc = todayScore(p);
+    const initials = String(p.name || '?').trim().slice(0, 2).toUpperCase();
+    const main = tab === 'semaine' ? `${fr(p.weekXp)}<small> XP</small>` : `${fr(p.xp || 0)}<small> XP</small>`;
+    return `<a class="ath${p.user_id === me ? ' me' : ''}" href="#/athlete/${esc(p.user_id)}">
+      <span class="rk">${i + 1}</span>
+      <span class="av">${esc(initials)}</span>
+      <span class="who"><b>${esc(p.name)}${p.user_id === me ? ' <em>· toi</em>' : ''}</b>
+        <small>Niv. ${Number(p.level) || 1}${p.streak ? ` · <span class="fl">${icon.flame()} ${Number(p.streak)} j</span>` : ''}</small></span>
+      <span class="sc${sc ? ' ' + sc.cls : ''}" title="Score du jour">${sc ? sc.score : '—'}</span>
+      <span class="xpv">${main}</span>
+    </a>`;
+  }).join('');
+  const body = social.status === 'loading' && !list.length ? '<p class="hint center">Chargement…</p>'
+    : social.status === 'error' && !list.length ? '<p class="hint center">Impossible de charger la liste. Vérifie ta connexion.</p>'
+      : list.length ? `<div class="athlist">${rows}</div>` : '<p class="hint center">Personne pour l’instant.</p>';
+  return wrap(`<div class="seg" role="group" aria-label="Classement">
+      <button type="button" class="${tab === 'niveau' ? 'on' : ''}" aria-pressed="${tab === 'niveau'}" data-act="social-tab" data-arg="niveau">Niveau</button>
+      <button type="button" class="${tab === 'semaine' ? 'on' : ''}" aria-pressed="${tab === 'semaine'}" data-act="social-tab" data-arg="semaine">Cette semaine</button>
+    </div>
+    <div class="athhead"><span>Athlète</span><span>Score du jour</span><span>${tab === 'semaine' ? 'XP semaine' : 'XP'}</span></div>
+    ${body}
+    <button type="button" class="btn ghost" data-act="social-refresh"${social.status === 'loading' ? ' disabled' : ''}>Actualiser</button>
+    <p class="hint center">Ton prénom, ton niveau, ta série et ton bilan du jour sont visibles par les athlètes ONI connectés.</p>`);
+}
+
+// Fiche d'un athlète : son niveau et sa carte Daily Lock In du jour.
+export function athleteView(id) {
+  const p = findAthlete(id);
+  const back = '#/communaute';
+  if (!p) {
+    return `${pageHead({ back, kicker: 'Social', title: 'Athlète' })}
+      <main class="main"><p class="hint center">${social.status === 'loading' ? 'Chargement…' : 'Athlète introuvable.'}</p></main>${nav('communaute')}`;
+  }
+  const card = safeCard(p.card);
+  const isToday = p.card_day === ymd(today());
+  const wk = p.week_key === weekKeyOfToday() ? p.week_xp || 0 : 0;
+  return `${pageHead({ back, kicker: `Niveau ${Number(p.level) || 1} · ${fr(p.xp || 0)} XP`, title: esc(p.name) })}
+    <main class="main">
+      <div class="grid3 athstats">
+        <div class="card tile2"><span class="kicker">Niveau</span><b>${Number(p.level) || 1}</b></div>
+        <div class="card tile2"><span class="kicker">Série</span><b>${Number(p.streak) || 0} j</b></div>
+        <div class="card tile2"><span class="kicker">Semaine</span><b>${fr(wk)}</b><small>XP</small></div>
+      </div>
+      ${card ? `${isToday ? '' : `<p class="hint center">Pas encore de bilan aujourd’hui. Dernier bilan du ${esc(card.date)} :</p>`}${lockInCard(card)}`
+        : '<p class="hint center">Pas encore de bilan.</p>'}
     </main>
     ${nav('communaute')}`;
 }
