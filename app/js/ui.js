@@ -32,7 +32,8 @@ export const icon = {
   user: () => svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>'),
   upload: () => svg('<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>', 16),
   download: () => svg('<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>', 16),
-  share: () => svg('<path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/>', 16)
+  share: () => svg('<path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/>', 16),
+  edit: (s = 18) => svg('<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>', s, 2.2)
 };
 
 export function logo(size = 26) {

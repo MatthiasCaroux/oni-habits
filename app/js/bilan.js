@@ -141,14 +141,15 @@ export function recap(key) {
 
 const syncIcon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4"/></svg>';
 
-export function lockInCard(r) {
+// `edit` : lien du crayon (ma carte sur l'accueil) ; absent pour la carte d'un autre athlète.
+export function lockInCard(r, { edit } = {}) {
   const rows = r.rows.map((x) => `<div class="li-row">
       <div class="li-top"><span>${x.label}</span><b>${esc(x.value)}</b></div>
       <span class="li-bar ${x.state}"><i style="width:${(x.pct * 100).toFixed(1)}%"></i></span>
       <small class="${x.state}">${esc(x.delta)}</small>
     </div>`).join('');
   return `<article class="lockin" aria-label="Bilan du ${esc(r.date)}${r.score != null ? `, score ${r.score} sur 100` : ''}">
-    <div class="li-head"><span class="logo">ONI<b>.</b></span><span class="li-date">${esc(r.date)}</span></div>
+    <div class="li-head"><span class="logo">ONI<b>.</b></span><span class="li-date">${esc(r.date)}${edit ? `<a class="li-edit" href="${edit}" aria-label="Modifier mes données du jour">${icon.edit()}</a>` : ''}</span></div>
     <h2 class="li-title">DAILY LOCK IN</h2>
     <div class="li-sub">${esc(r.sub)}</div>
     <hr>

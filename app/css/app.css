@@ -850,3 +850,11 @@ html[data-slide="back"]::view-transition-new(root) { animation-name: vt-in-left;
 .jsm a { display: flex; align-items: center; justify-content: center; min-height: 40px; color: var(--muted); text-decoration: none; font-family: var(--numeral); font-size: 22px; line-height: 1; }
 .jsm a + a { border-left: 1px solid var(--line); }
 .jsm a.on { background: var(--red); color: #fff; }
+
+/* Crayon de la carte du jour (accueil) : ouvre la saisie */
+.li-date { display: inline-flex; align-items: center; gap: 10px; }
+.li-edit {
+  display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 999px;
+  color: var(--fg); background: var(--surface-2); border: 1px solid var(--line-strong); text-decoration: none;
+}
+.li-edit:active { background: var(--red); border-color: var(--red); }

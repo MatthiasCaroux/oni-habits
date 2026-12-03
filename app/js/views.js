@@ -304,28 +304,13 @@ function levelBadge(lv) {
   </a>`;
 }
 
-export function dayView(key, ui = {}) {
-  const s = getState();
+export function dayView(key) {
   const date = parseYmd(key);
   const isToday = key === ymd(today());
-  const sc = dayScore(key);
-  const d = sc.day;
   const st = streaks();
   const lv = levelOf(totalXp());
   const title = isToday ? 'Aujourd’hui' : daysBetween(date, today()) === 1 ? 'Hier' : fmtShort(date);
   const canPrev = daysBetween(date, today()) < 7;
-
-  const formeSub = d.fatigue == null ? 'Fatigue, douleur'
-    : d.pain ? `Douleur signalée${d.painZone ? ' · ' + d.painZone : ''}` : 'Aucune douleur signalée';
-  const formeLabel = d.fatigue == null ? 'Forme' : `Forme · fatigue ${d.fatigue}/5`;
-  const xpOf = (k) => (sc.checks[k] ? `+${XP[k]}` : XP[k]);
-
-  const habits = s.habits.filter((h) => h.rhythm === 'day' && habitActiveOn(h, key));
-  const quick = [
-    isOn('steps') ? '<button type="button" class="qpill" data-act="steps-add" data-arg="1000">+1 000 pas</button>' : '',
-    isOn('water') ? '<button type="button" class="qpill" data-act="water-add" data-arg="0.25">+0,25 L</button>' : '',
-    `<a class="qpill red" href="#/saisie/${key}">Saisir</a>`
-  ].join('');
 
   return `<header class="top">
       ${logo()}
@@ -342,26 +327,8 @@ export function dayView(key, ui = {}) {
         <button type="button" class="iconbtn" data-act="day-next" aria-label="Jour suivant"${isToday ? ' disabled' : ''}>${icon.next()}</button>
       </div>
 
-      ${lockInCard(recap(key))}
-      <div class="quick-row">${quick}</div>
+      ${lockInCard(recap(key), { edit: `#/saisie/${key}` })}
       <button type="button" class="btn" data-act="bilan-share">${icon.share()} Partager en story</button>
-
-      <div class="sec-h"><h2>Ma journée</h2></div>
-      <div class="list noxp">
-        ${isOn('mobility') ? checkRow({ act: 'toggle-mobility', checked: d.mobility, label: 'Souplesse du matin', sub: d.mobility ? 'Faite' : 'Quelques minutes au réveil', xp: xpOf('mobility') }) : ''}
-        ${isOn('sleep') ? `<div class="item static stack">
-          <span class="box${sc.checks.sleep ? ' on' : ''}">${sc.checks.sleep ? icon.check() : ''}</span>
-          <span class="lbl"><span class="t">Sommeil cette nuit</span></span>
-          <span class="xp${sc.checks.sleep ? ' on' : ''}">${xpOf('sleep')}</span>
-          <span class="mini-seg four" role="group" aria-label="Heures de sommeil">${sleepButtons(d)}</span>
-        </div>` : ''}
-        ${isOn('session') ? actItem({ checked: sc.checks.session, label: d.session === 'rest' ? 'Repos' : 'Séance', action: `<span class="mini-seg" role="group" aria-label="Séance ou repos">
-            <button type="button" class="${d.session === 'done' ? 'on' : ''}" aria-pressed="${d.session === 'done'}" data-act="session" data-arg="done">Faite</button>
-            <button type="button" class="${d.session === 'rest' ? 'on' : ''}" aria-pressed="${d.session === 'rest'}" data-act="session" data-arg="rest">Repos</button>
-          </span>`, xp: xpOf('session'), on: sc.checks.session }) : ''}
-        ${isOn('checkin') ? linkItem({ href: `#/forme/${key}`, checked: sc.checks.checkin, label: formeLabel, sub: formeSub, xp: xpOf('checkin') }) : ''}
-        ${habits.map((h) => checkRow({ act: 'toggle-habit', arg: h.id, checked: !!d.habits[h.id], label: h.name, sub: 'Habitude perso', xp: d.habits[h.id] ? `+${XP.habit}` : XP.habit })).join('')}
-      </div>
 
       <a class="morelink" href="#/tendances/${key}">Mes tendances ${icon.next()}</a>
     </main>
@@ -420,9 +387,24 @@ export function saisieView(key) {
   const back = key === ymd(today()) ? '#/jour' : `#/jour/${key}`;
   const zones = ZONES.map((z) => `<button type="button" class="chip${d.painZone === z ? ' on' : ''}" aria-pressed="${d.painZone === z}" data-act="zone" data-arg="${z}">${z}</button>`).join('');
   const waterLeft = Math.max(0, t.water - d.water);
+  const dayHabits = getState().habits.filter((h) => h.rhythm === 'day' && habitActiveOn(h, key));
 
   return `${pageHead({ back, kicker: esc(fmtLong(date)), title: 'Saisie du jour', right: `<span class="headxp">+${sc.total}</span>` })}
     <main class="main">
+      ${isOn('session') ? `<section class="sec">
+        <div class="sec-h"><h2>Séance</h2><span class="tag${sc.checks.session ? ' ok' : ''}">${sc.checks.session ? `+${XP.session}` : '0'} XP</span></div>
+        <div class="seg" role="group" aria-label="Séance ou repos">
+          <button type="button" class="${d.session === 'done' ? 'on' : ''}" aria-pressed="${d.session === 'done'}" data-act="session" data-arg="done">Faite</button>
+          <button type="button" class="${d.session === 'rest' ? 'on' : ''}" aria-pressed="${d.session === 'rest'}" data-act="session" data-arg="rest">Repos</button>
+        </div>
+        <p class="hint">Touche encore pour enlever.</p>
+      </section>` : ''}
+
+      ${dayHabits.length ? `<section class="sec">
+        <div class="sec-h"><h2>Mes habitudes</h2></div>
+        <div class="list noxp">${dayHabits.map((h) => checkRow({ act: 'toggle-habit', arg: h.id, checked: !!d.habits[h.id], label: h.name, xp: d.habits[h.id] ? `+${XP.habit}` : XP.habit })).join('')}</div>
+      </section>` : ''}
+
       ${isOn('mobility') ? `<section class="sec">
         <div class="sec-h"><h2>Souplesse du matin</h2></div>
         ${checkRow({ act: 'toggle-mobility', checked: d.mobility, label: d.mobility ? 'Faite ce matin' : 'Pas encore faite', sub: 'Mobilité, étirements, quelques minutes', xp: `+${XP.mobility}` })}
